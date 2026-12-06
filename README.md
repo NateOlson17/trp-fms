@@ -4,17 +4,9 @@
 
 ## GENERAL
 
--Memoize components?
 -Find a better way to handle GearContainer. Lots of manually initializing blank instances, and the type GearListContainer is very similar. It's also hard to search within GearContainer
--Improve FlatList performance (<https://reactnative.dev/docs/optimizing-flatlist-configuration>)
 -Login via Technician object, pass user Technician object and online status as Context. Use this context to disable certain features. Set up firebase rules accordingly
 -Update DB content
-
-## INVENTORY SCREEN
-
--Edit button on gear card
--Add Gear: Make ITEM dropdown clear when CATEGORY dropdown updates (component key change?)
--Filter Gear: Reset button shows up unpredictably and prevent reset from fading in entire modal again
 
 ## EVENT SCREEN
 
@@ -23,6 +15,7 @@
 -Edit button
 -Custom styling on events to show number of events on a day, overlapping events, etc. Make selected day and current day more obvious
 -Overall stats by month
+-payments owed in next few days and other action items
 -Add sheet view toggle
 
 ## EVENT DETAIL
