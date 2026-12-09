@@ -14,16 +14,21 @@ import globalStyles, { COLORS, KeyVal, STD_OPTIONS } from '@/src/globals';
 const AddTicketModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void}) => {
   const [newGearContainer, setNewGearContainer] = useState<keyof GearContainer>('' as keyof GearContainer)
   const [newTicket, setNewTicket] = useState(new ServiceTicket({qty: 0, location: 'CO', date: new Date().getTime(), notes: ''}));
-  const [gearItem, setGearItem] = useState({} as Gear)
+  const [gearItem, setGearItem] = useState<Gear | null>(null)
   const [currentExpanded, setCurrentExpanded] = useState('')
+  const availableQty = gearItem?.locations.find(location => location.location === newTicket.location)?.qty ?? 0;
+  const submitValidated = Boolean(gearItem && newTicket.qty > 0 && newTicket.qty <= availableQty);
 
 
   return(
-    <GenericModal title='ADD SERVICE TICKET' onClose={onClose} onSubmit={() => gearItem.addTicket(newTicket)} submitValidated={gearItem && newTicket.qty > 0 && newTicket.qty <= gearItem.qtyOwned}>
+    <GenericModal title='ADD SERVICE TICKET' onClose={onClose} onSubmit={() => gearItem?.addTicket(newTicket)} submitValidated={submitValidated}>
       <View style={{flexDirection: 'row'}}>
         <Dropdown 
           data={STD_OPTIONS.containers} 
-          onSelect={(item: KeyVal<keyof GearContainer>) => setNewGearContainer(item.val)}
+          onSelect={(item: KeyVal<keyof GearContainer>) => {
+            setNewGearContainer(item.val);
+            setGearItem(null);
+          }}
           placeholderText={'CATEGORY'}
           style={globalStyles.dropdown}
           searchEnabled={false}

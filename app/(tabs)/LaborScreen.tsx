@@ -13,14 +13,11 @@ import globalStyles, { COLORS, checkObjEqual, useMasterTechs } from '@/src/globa
 
 
 const filterTechs = (arr: Technician[], filters: TechFilters, searchText: string) => {
-  if (!searchText && checkObjEqual(filters, getDefaultTechFilters())) return arr; //pass unfiltered array if no filters or search applied
-  
   return arr.filter(tech => (
     (!searchText || tech.name.toUpperCase().includes(searchText.toUpperCase())) && //pass items matching search text
-    (checkObjEqual(filters, getDefaultTechFilters()) || ( //do not check filters if no filters are applied
-      (tech.location == 'ALL' || tech.location == filters.location) &&
-      tech.roles.lx >= filters.lx && tech.roles.ax >= filters.ax && tech.roles.lsr >= filters.lsr && tech.roles.vdo >= filters.vdo
-    ))
+    (filters.status === 'all' || (filters.status === 'archived' ? tech.archived : !tech.archived)) &&
+    (filters.location === 'ALL' || tech.location === 'ALL' || tech.location === filters.location) &&
+    tech.roles.lx >= filters.lx && tech.roles.ax >= filters.ax && tech.roles.lsr >= filters.lsr && tech.roles.vdo >= filters.vdo
   ))
 }
 
@@ -28,6 +25,7 @@ const LaborScreen = () => {
   const techs = useMasterTechs();
 
   const [addModalVisible, setAddModalVisible] = useState(false);
+  const [editingTech, setEditingTech] = useState<Technician | null>(null);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
   const [filters, setFilters] = useState(getDefaultTechFilters());
@@ -38,7 +36,7 @@ const LaborScreen = () => {
   const searchShift = useAnimatedValue(0);
   
   const filteredTechs = useMemo(() => filterTechs(techs, filters, searchText), [techs, filters, searchText]);
-  const renderTech = useCallback(({item}: {item: Technician}) => <TechCard tech={item}/>, []);
+  const renderTech = useCallback(({item}: {item: Technician}) => <TechCard tech={item} onEdit={setEditingTech}/>, []);
 
   return(
     <View style={globalStyles.screenWrapper}>
@@ -46,8 +44,8 @@ const LaborScreen = () => {
         <FlatList
           data={filteredTechs}
           renderItem={renderTech}
-          keyExtractor={tech => tech.name}
-          style={{marginBottom: 5}}
+          keyExtractor={tech => tech.key}
+          style={{marginTop: 5, marginBottom: 5}}
           initialNumToRender={8}
           maxToRenderPerBatch={8}
           windowSize={5}
@@ -113,6 +111,7 @@ const LaborScreen = () => {
       </View>
 
       {addModalVisible && <AddTechModal onClose={() => setAddModalVisible(false)}/>}
+      {editingTech && <AddTechModal tech={editingTech} onClose={() => setEditingTech(null)}/>}
       {filterModalVisible && <FilterTechsModal currFilters={filters} onClose={(newFilters) => {setFilters(newFilters); setFilterModalVisible(false);}}/>}
     </View>
   )

@@ -1,7 +1,6 @@
-import { push, ref, set } from 'firebase/database';
+import { push, ref, remove, set } from 'firebase/database';
 
 import Gear from '@/src/models/Gear';
-import Technician from '@/src/models/Technician';
 
 import { COLORS, useMasterGear, useMasterTechs } from '@/src/globals';
 
@@ -149,8 +148,8 @@ export default class Event {
 		this.key = args.key || '';
 	}
 
-	pushToDB = () => {
-		push(ref(rtdb, 'EventContainer/'), Object.fromEntries(Object.entries(this).filter(entry => entry[1] && typeof entry[1] != 'function' && entry[0] != 'key')));
+	pushToDB = async () => {
+		await push(ref(rtdb, 'EventContainer/'), Object.fromEntries(Object.entries(this).filter(entry => entry[1] && typeof entry[1] != 'function' && entry[0] != 'key')));
 		requestDBUpdate();
 	}
 
@@ -160,7 +159,12 @@ export default class Event {
 		requestDBUpdate();
 	}
 
-	getManager = () => useMasterTechs().find(t => t.key == this.manager) as Technician;
+	delete = async () => {
+		await remove(ref(rtdb, `EventContainer/${this.key}`));
+		requestDBUpdate();
+	}
+
+	getManager = () => useMasterTechs().find(t => t.key === this.manager);
 
 	// getGear = () => {
 	// 	let retVal: GearListContainer = {lxFixtures: [], laserFixtures: [], cable: [], infrastructure: [], sfx: [], showControl: []};

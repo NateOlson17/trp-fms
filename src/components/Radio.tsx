@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from "react-native";
 
 import { checkObjEqual, COLORS, KeyVal } from "@/src/globals";
@@ -6,8 +6,8 @@ import { checkObjEqual, COLORS, KeyVal } from "@/src/globals";
 
 const Radio = ({data, onSelect, defaultOption, style}: {data: KeyVal[], onSelect: (option: KeyVal) => void, defaultOption: KeyVal, style?: ViewStyle}) => {
   const [currentSelection, setCurrentSelection] = useState(defaultOption);
-  
-  //useEffect(() => onSelect(defaultOption))
+
+  useEffect(() => setCurrentSelection(defaultOption), [defaultOption.key, defaultOption.val]);
 
   return (
     <View style={{...style, ...styles.wrapper}}>

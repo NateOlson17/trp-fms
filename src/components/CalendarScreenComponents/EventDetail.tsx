@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View, Text, TouchableOpacity, ScrollView, Animated, PanResponder, TextInput } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, FlatList, StyleSheet, View, Text, TouchableOpacity, ScrollView, Animated, PanResponder, TextInput, Platform, useWindowDimensions, Easing } from 'react-native';
 import * as Linking from 'expo-linking';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,6 +20,14 @@ const DetailItem = (props: {label: string, text: string}) => (
 	</View> 
 )
 
+const openLocationInMaps = (location: string) => {
+	const encodedLocation = encodeURIComponent(location);
+	const url = Platform.OS === 'ios'
+		? `http://maps.apple.com/?q=${encodedLocation}`
+		: `geo:0,0?q=${encodedLocation}`;
+	return Linking.openURL(url);
+}
+
 const DetailOverview = (props: {event: Event}) => (
 	<View>
 		<View style={styles.overviewRow}>
@@ -28,7 +36,7 @@ const DetailOverview = (props: {event: Event}) => (
 				<View style={{...styles.textBubble, backgroundColor: props.event.status.color, marginBottom: 0}}><Text style={globalStyles.textInput}>{props.event.status.name}</Text></View>
 			</View>
 
-			<DetailItem label={'MANAGER'} text={props.event.getManager().name as string}/>
+			<DetailItem label={'MANAGER'} text={props.event.getManager()?.name ?? 'UNKNOWN'}/>
 		</View>
 
 		<View style={styles.overviewRow}>
@@ -57,7 +65,15 @@ const DetailOverview = (props: {event: Event}) => (
 		</View>
 
 		<View style={{...styles.overviewRow, marginTop: 10}}>
-			<DetailItem label={'LOCATION'} text={props.event.location as string}/>
+			<View>
+				<View style={styles.textBubble}><Text style={globalStyles.textInput}>LOCATION</Text></View>
+				<View style={{flexDirection: 'row', alignItems: 'center'}}>
+					<Text style={globalStyles.textInput}>{props.event.location}</Text>
+					<TouchableOpacity onPress={() => openLocationInMaps(props.event.location)} style={{flexDirection: 'row', alignItems: 'center'}}>
+						<Ionicons name={'navigate'} color={COLORS.GOLD} size={20} style={{marginLeft: 5}}/>
+					</TouchableOpacity>
+				</View>
+			</View>
 			<DetailItem label={'SHOP'} text={props.event.shop as string}/>
 
 			{props.event.startDate != props.event.endDate && <DetailItem label={'MULTI-DAY'} text={
@@ -66,12 +82,6 @@ const DetailOverview = (props: {event: Event}) => (
 			}/>}
 		</View>
 
-		<View style={styles.overviewRow}>
-			<DetailItem label={'QUOTED'} text={props.event.dateQuoted ? new Date(dateToLocalTrunc(props.event.dateQuoted)).toLocaleDateString('en-US', {timeZone: 'UTC', month: '2-digit', day: '2-digit'}) : 'NO'}/>
-			<DetailItem label={'CONFIRMED'} text={props.event.dateConfirmed ? new Date(dateToLocalTrunc(props.event.dateConfirmed)).toLocaleDateString('en-US', {timeZone: 'UTC', month: '2-digit', day: '2-digit'}) : 'NO'}/>
-			<DetailItem label={'INVOICED'} text={props.event.dateInvoiced ? new Date(dateToLocalTrunc(props.event.dateInvoiced)).toLocaleDateString('en-US', {timeZone: 'UTC', month: '2-digit', day: '2-digit'}) : 'NO'}/>
-			<DetailItem label={'CONFIRMED'} text={props.event.datePaid ? new Date(dateToLocalTrunc(props.event.datePaid)).toLocaleDateString('en-US', {timeZone: 'UTC', month: '2-digit', day: '2-digit'}) : 'NO'}/>
-		</View>
 	</View>
 )
 
@@ -219,11 +229,32 @@ const StatusView = (props: {event: Event}) => (
 )
 
 
-const EventDetail = (props: {onClose: () => void, currDate: number, techs: Technician[], gear: GearContainer, events: Event[]}) => {
+const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction: -1 | 1) => boolean, onNavigateShowDay: (direction: -1 | 1) => boolean, currDate: number, techs: Technician[], gear: GearContainer, events: Event[]}) => {
+	const {width: screenWidth} = useWindowDimensions();
 	const [selectedEvent, setSelectedEvent] = useState(props.events[0]);
 	const [expanded, setExpanded] = useState(false);
 	const currHeight = useRef(175)
 	const animHeight = React.useRef(new Animated.Value(175)).current;
+	const daySwipeOffset = useRef(new Animated.Value(0)).current;
+	const pendingSwipeDirection = useRef<-1 | 1 | null>(null);
+	const statusTouchActive = useRef(false);
+	const eventListTouchActive = useRef(false);
+
+	useEffect(() => {
+		if (!props.events.length) {
+			props.onClose();
+			return;
+		}
+		setSelectedEvent(current => props.events.find(event => event.key === current.key) || props.events[0]);
+	}, [props.events]);
+	useEffect(() => {
+		const direction = pendingSwipeDirection.current;
+		if (!direction) return;
+
+		pendingSwipeDirection.current = null;
+		daySwipeOffset.setValue(direction === 1 ? screenWidth : -screenWidth);
+		Animated.timing(daySwipeOffset, {toValue: 0, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+	}, [daySwipeOffset, props.currDate, screenWidth]);
 
 	const getEventGearList = (category: keyof GearContainer): GearList =>
 		selectedEvent.gear.reduce<GearList>((gearList, eventGear) => {
@@ -240,10 +271,58 @@ const EventDetail = (props: {onClose: () => void, currDate: number, techs: Techn
 		]);
 	};
 
+	const confirmDeleteSelectedEvent = () => {
+		Alert.alert('Delete event?', `Delete "${selectedEvent.name}"? This cannot be undone.`, [
+			{text: 'Cancel', style: 'cancel'},
+			{
+				text: 'Delete',
+				style: 'destructive',
+				onPress: async () => {
+					try {
+						await selectedEvent.delete();
+						const remainingEvents = props.events.filter(event => event.key !== selectedEvent.key);
+						if (remainingEvents.length === 0) props.onClose();
+						else setSelectedEvent(remainingEvents[0]);
+					} catch (error) {
+						Alert.alert('Unable to delete event', error instanceof Error ? error.message : String(error));
+					}
+				}
+			}
+		]);
+	};
+
 	const panResponder = PanResponder.create({
-		onStartShouldSetPanResponder: (evt) => (evt.nativeEvent.locationY < 15),
-		onPanResponderMove: (_, gestureState) => Animated.spring(animHeight, {toValue: currHeight.current - gestureState.dy, tension: 20, useNativeDriver: false}).start(),
+		onStartShouldSetPanResponder: (evt) => evt.nativeEvent.locationY < 15 && !statusTouchActive.current && !eventListTouchActive.current,
+		onMoveShouldSetPanResponder: (_, gestureState) => {
+			const direction = gestureState.dx < 0 ? 1 : -1;
+			return expanded && props.canNavigateShowDay(direction) && !statusTouchActive.current && !eventListTouchActive.current && Math.abs(gestureState.dx) > 20 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy);
+		},
+		onPanResponderMove: (_, gestureState) => {
+			if (expanded && Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) return;
+			Animated.spring(animHeight, {toValue: currHeight.current - gestureState.dy, tension: 20, useNativeDriver: false}).start();
+		},
 		onPanResponderRelease: (_, gestureState) => {
+			if (expanded && Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) {
+				if (Math.abs(gestureState.dx) > 50) {
+					const direction = gestureState.dx < 0 ? 1 : -1;
+					if (!props.canNavigateShowDay(direction)) return;
+					Animated.timing(daySwipeOffset, {
+						toValue: direction === 1 ? -screenWidth : screenWidth,
+						duration: 120,
+						easing: Easing.out(Easing.cubic),
+						useNativeDriver: true
+					}).start(({finished}) => {
+						if (!finished) return;
+						pendingSwipeDirection.current = direction;
+						if (!props.onNavigateShowDay(direction)) {
+							pendingSwipeDirection.current = null;
+							Animated.timing(daySwipeOffset, {toValue: 0, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
+						}
+					});
+				}
+				return;
+			}
+
 			currHeight.current -= gestureState.dy;
 			if (currHeight.current > 300) {
 				Animated.spring(animHeight, {toValue: 525, tension: 20, useNativeDriver: false}).start();
@@ -263,60 +342,81 @@ const EventDetail = (props: {onClose: () => void, currDate: number, techs: Techn
 	});
 
 	return (
-			<Animated.View style={{...styles.container, height: animHeight}} {...panResponder.panHandlers}>
+			<Animated.View style={{...styles.swipeWrapper, transform: [{translateX: daySwipeOffset}]}}>
+				<Animated.View style={{...styles.container, height: animHeight}} {...panResponder.panHandlers}>
 				<View style={styles.handle}/>				
-				<View style={styles.tabContainer}>
-					<View style={{...styles.tab, borderBottomWidth: 1, backgroundColor: COLORS.GOLD, marginTop: 5, height: 30}}>
-						<Text style={globalStyles.textInput}>{new Date(props.currDate).toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric'})}</Text>
+				<View>
+					<View style={styles.tabContainer}>
+						<View style={{...styles.tab, borderBottomWidth: 1, backgroundColor: COLORS.GOLD, marginTop: 5, height: 30}}>
+							<Text style={globalStyles.textInput}>{new Date(props.currDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</Text>
+						</View>
+						<FlatList
+							data={props.events}
+							keyExtractor={item => item.key}
+							renderItem={({item}) =>
+								<TouchableOpacity onPress={() => setSelectedEvent(item)}>
+									<View style={{...styles.tab, borderBottomWidth: item == selectedEvent ? 0 : 1}}>
+										<Text style={globalStyles.textInput}>{item.name}</Text>
+									</View>
+								</TouchableOpacity>
+							}
+							horizontal
+							showsHorizontalScrollIndicator={false}
+							style={{alignSelf: 'center', flex: 1}}
+							initialNumToRender={5}
+							maxToRenderPerBatch={5}
+							windowSize={3}
+							onTouchStart={() => {eventListTouchActive.current = true;}}
+							onTouchEnd={() => {eventListTouchActive.current = false;}}
+							onTouchCancel={() => {eventListTouchActive.current = false;}}
+						/>
+						<TouchableOpacity onPress={confirmDeleteSelectedEvent} style={styles.deleteEventButton}>
+							<Ionicons name={'trash-outline'} color={COLORS.RED} size={24}/>
+						</TouchableOpacity>
 					</View>
-					<FlatList
-						data={props.events}
-						keyExtractor={item => item.key}
-						renderItem={({item}) => 
-							<TouchableOpacity onPress={() => setSelectedEvent(item)}>
-								<View style={{...styles.tab, borderBottomWidth: item == selectedEvent ? 0 : 1}}>
-									<Text style={globalStyles.textInput}>{item.name}</Text>
-								</View>
-							</TouchableOpacity>
-						}
-						horizontal
-					  showsHorizontalScrollIndicator={false}
-						style={{alignSelf: 'center'}}
-						initialNumToRender={5}
-						maxToRenderPerBatch={5}
-						windowSize={3}
-					/>
 				</View>
 
-				<ScrollView pagingEnabled={!expanded} showsVerticalScrollIndicator={false}>
-					<DetailOverview event={selectedEvent}/>
+				<View style={{flex: 1}}>
+					<ScrollView pagingEnabled={!expanded} showsVerticalScrollIndicator={false}>
+						<DetailOverview event={selectedEvent}/>
 
-					<StatusView event={selectedEvent}/>
-					
-					{expanded && 
-						<View style={{margin: 10}}>
-							<GearListComp name={'SHOW CONTROL EQUIPMENT'} gear={props.gear.showControl} gearList={getEventGearList('showControl')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('showControl', newList)}/>				
-							<GearListComp name={'LX EQUIPMENT'} gear={props.gear.lxFixtures} gearList={getEventGearList('lxFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('lxFixtures', newList)}/>
-							<GearListComp name={'LASER EQUIPMENT'} gear={props.gear.laserFixtures} gearList={getEventGearList('laserFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('laserFixtures', newList)}/>
-							<GearListComp name={'INFRASTRUCTURE'} gear={props.gear.infrastructure} gearList={getEventGearList('infrastructure')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('infrastructure', newList)}/>
-							<GearListComp name={'SFX EQUIPMENT'} gear={props.gear.sfx} gearList={getEventGearList('sfx')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('sfx', newList)}/>
-							<GearListComp name={'CABLE'} gear={props.gear.cable} gearList={getEventGearList('cable')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('cable', newList)}/>
+						<View
+							onTouchStart={() => {statusTouchActive.current = true;}}
+							onTouchEnd={() => {statusTouchActive.current = false;}}
+							onTouchCancel={() => {statusTouchActive.current = false;}}
+						>
+							<StatusView event={selectedEvent}/>
 						</View>
-					}
-				</ScrollView>
+
+						{expanded &&
+							<View style={{margin: 10}}>
+								<GearListComp name={'SHOW CONTROL EQUIPMENT'} gear={props.gear.showControl} gearList={getEventGearList('showControl')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('showControl', newList)}/>
+								<GearListComp name={'LX EQUIPMENT'} gear={props.gear.lxFixtures} gearList={getEventGearList('lxFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('lxFixtures', newList)}/>
+								<GearListComp name={'LASER EQUIPMENT'} gear={props.gear.laserFixtures} gearList={getEventGearList('laserFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('laserFixtures', newList)}/>
+								<GearListComp name={'INFRASTRUCTURE'} gear={props.gear.infrastructure} gearList={getEventGearList('infrastructure')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('infrastructure', newList)}/>
+								<GearListComp name={'SFX EQUIPMENT'} gear={props.gear.sfx} gearList={getEventGearList('sfx')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('sfx', newList)}/>
+								<GearListComp name={'CABLE'} gear={props.gear.cable} gearList={getEventGearList('cable')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('cable', newList)}/>
+							</View>
+						}
+					</ScrollView>
+				</View>
+				</Animated.View>
 			</Animated.View>
 	)
 }
 
 const styles = StyleSheet.create({
-  container: {
-		...globalStyles.border,
-		backgroundColor: COLORS.GRAY,
+  swipeWrapper: {
 		position: 'absolute',
 		bottom: 110,
 		right: 0,
 		left: 0,
-		margin: 8,
+		margin: 8
+	},
+
+  container: {
+		...globalStyles.border,
+		backgroundColor: COLORS.GRAY,
 		padding: 5
 	},
 
@@ -330,6 +430,11 @@ const styles = StyleSheet.create({
 		borderBottomLeftRadius: 0,
 		borderBottomRightRadius: 0,
 		padding: 5
+	},
+
+	deleteEventButton: {
+		alignSelf: 'center',
+		paddingHorizontal: 4
 	},
 
 	handle: {

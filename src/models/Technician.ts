@@ -1,4 +1,4 @@
-import { push, ref, remove } from 'firebase/database';
+import { push, ref, update } from 'firebase/database';
 
 import rtdb from '@/src/services/DBConfig';
 import requestDBUpdate from '@/src/services/DBUpdateHandler';
@@ -11,6 +11,7 @@ export default class Technician {
 	location: string;
 	notes: string;
 	key: string;
+	archived: boolean;
 
 	constructor(args: {
 		name: string, 
@@ -18,7 +19,8 @@ export default class Technician {
 		roles: {lx: number, ax: number, lsr: number, vdo: number},
 		location: string,
 		notes: string,
-		key: string
+		key: string,
+		archived?: boolean
 	}) {
 		this.name = args.name;
 		this.contact = args.contact;
@@ -26,6 +28,7 @@ export default class Technician {
 		this.location = args.location;
 		this.notes = args.notes;
 		this.key = args.key;
+		this.archived = args.archived ?? false;
 	}
 
 	pushToDB = () => {
@@ -35,8 +38,13 @@ export default class Technician {
 		requestDBUpdate();
 	}
 
-	delete = () => {
-		remove(ref(rtdb, `TechnicianContainer/${this.key}`));
+	updateDetails = async (details: Pick<Technician, 'name' | 'contact' | 'roles' | 'location' | 'notes'>) => {
+		await update(ref(rtdb, `TechnicianContainer/${this.key}`), details);
+		requestDBUpdate();
+	}
+
+	archive = async () => {
+		await update(ref(rtdb, `TechnicianContainer/${this.key}`), {archived: true, old: null});
 		requestDBUpdate();
 	}
 }

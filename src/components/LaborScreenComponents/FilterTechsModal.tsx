@@ -13,10 +13,11 @@ export type TechFilters = {
 	ax: number;
 	lsr: number;
 	vdo: number;
-	location: string
+	location: string;
+	status: 'archived' | 'current' | 'all';
 }
 
-export const getDefaultTechFilters = () => ({lx: 0, ax: 0, lsr: 0, vdo: 0, location: 'ALL'})
+export const getDefaultTechFilters = (): TechFilters => ({lx: 0, ax: 0, lsr: 0, vdo: 0, location: 'ALL', status: 'current'})
 
 const FilterTechsModal = ({onClose, currFilters}: {onClose: (filters: TechFilters) => void, currFilters: TechFilters}) => {
 	const [newFilters, setNewFilters] = useState(currFilters);
@@ -114,8 +115,19 @@ const FilterTechsModal = ({onClose, currFilters}: {onClose: (filters: TechFilter
 			</View>
 			
 			<Radio
+				data={[
+					{key: 'ARCHIVED', val: 'archived'},
+					{key: 'CURRENT', val: 'current'},
+					{key: 'ALL', val: 'all'}
+				]}
+				defaultOption={{key: newFilters.status.toUpperCase(), val: newFilters.status}}
+				onSelect={option => setNewFilters({...newFilters, status: option.val as TechFilters['status']})}
+				style={{marginTop: 20, alignSelf: 'center'}}
+			/>
+
+			<Radio
 				data={[...STD_OPTIONS.locations, {key: 'ALL', val: 'ALL'}]}
-				defaultOption={{key: currFilters.location, val: currFilters.location}}
+				defaultOption={{key: newFilters.location, val: newFilters.location}}
 				onSelect={option => setNewFilters({...newFilters, location: option.val})}
 				style={{marginTop: 20, alignSelf: 'center'}}
 			/>

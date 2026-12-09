@@ -78,8 +78,11 @@ export default class Gear {
 	}
 
 	addQty = (qty: number, cost: number, location: string, notes: string) => {
-		this.avgPurchaseCost = (this.qtyOwned * this.avgPurchaseCost + cost) / (this.qtyOwned + qty);
-		this.qtyOwned += qty;
+		const newQtyOwned = this.qtyOwned + qty;
+		this.avgPurchaseCost = newQtyOwned > 0
+			? (this.qtyOwned * this.avgPurchaseCost + cost) / newQtyOwned
+			: 0;
+		this.qtyOwned = newQtyOwned;
 		this.purchaseDates.push({qty: qty, date: new Date().getTime(), cost: cost, location: location, notes: notes});
 		if (!this.locations.map(loc => loc.location).includes(location)) {
 			this.locations.push({qty: qty, location: location});

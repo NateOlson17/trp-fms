@@ -205,6 +205,7 @@ const EditView = ({gearItem, onSave, onClose}: {
     rentalCost: String(gearItem.rentalCost),
     powerDraw: String(gearItem.powerDraw)
   });
+  const [notesHeight, setNotesHeight] = useState(40);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
@@ -212,9 +213,12 @@ const EditView = ({gearItem, onSave, onClose}: {
   const powerDraw = Number(values.powerDraw);
   const isValid = values.rentalCost.trim() !== '' && Number.isFinite(rentalCost) && rentalCost >= 0
     && values.powerDraw.trim() !== '' && Number.isFinite(powerDraw) && powerDraw >= 0;
+  const hasChanges = values.notes !== gearItem.notes
+    || rentalCost !== gearItem.rentalCost
+    || powerDraw !== gearItem.powerDraw;
 
   const saveChanges = async () => {
-    if (!isValid || saving) return;
+    if (!isValid || !hasChanges || saving) return;
 
     setSaving(true);
     setSaveError('');
@@ -228,77 +232,54 @@ const EditView = ({gearItem, onSave, onClose}: {
   };
 
   return (
-    <View style={{...styles.card, flexDirection: 'column'}}>
-      <View style={styles.editCardRow}>
-        <View style={styles.cardLeftSideWrapper}>
-          <View style={styles.cardName}>
-            <Text style={{color: COLORS.WHITE}}>{gearItem.name}</Text>
-          </View>
-          {gearItem.locations.map(item =>
-            <View key={item.location} style={styles.cardQuantityWrapper}>
-              <View style={styles.cardBubble}>
-                <Text style={styles.cardBubbleText}>{item.location}</Text>
-              </View>
-              <View style={styles.cardBubble}>
-                <Text style={styles.cardBubbleText}>{item.qty}</Text>
-              </View>
-            </View>
-          )}
-          {!!gearItem.includes.length &&
-            <View style={styles.cardIncludes}>
-              <Text style={{color: COLORS.WHITE}}>INCLUDES</Text>
-              <View style={styles.separatorBar}></View>
-              {gearItem.includes.map(includeItem => <Text key={includeItem} style={{color: COLORS.WHITE}}>• {includeItem}</Text>)}
-            </View>
-          }
-        </View>
-
-        <View style={styles.cardRightSideWrapper}>
-          <View style={styles.editField}>
-            <Text style={styles.cardBubbleText}>POWER DRAW</Text>
-            <View style={{...globalStyles.modalField, ...styles.editInputWrapper}}>
-              <TextInput
-                style={{...globalStyles.textInput, ...styles.editInput}}
-                value={values.powerDraw}
-                onChangeText={powerDraw => setValues({...values, powerDraw})}
-                keyboardAppearance={'dark'}
-                keyboardType={'decimal-pad'}
-                maxLength={12}
-                selectionColor={COLORS.GOLD}
-                editable={!saving}
-              />
-            </View>
-          </View>
-          <View style={{...styles.cardBubble, height: 40}}>
-            <Text style={styles.cardBubbleText}>COST{'\n'}${Math.round(gearItem.avgPurchaseCost)}</Text>
-          </View>
-          <View style={styles.editField}>
-            <Text style={styles.cardBubbleText}>RENT</Text>
-            <View style={{...globalStyles.modalField, ...styles.editInputWrapper}}>
-              <TextInput
-                style={{...globalStyles.textInput, ...styles.editInput}}
-                value={values.rentalCost}
-                onChangeText={rentalCost => setValues({...values, rentalCost})}
-                keyboardAppearance={'dark'}
-                keyboardType={'decimal-pad'}
-                maxLength={12}
-                selectionColor={COLORS.GOLD}
-                editable={!saving}
-              />
-            </View>
-          </View>
-          <View style={styles.editNotes}>
-            <Text style={{color: COLORS.WHITE}}>NOTES</Text>
-            <View style={styles.separatorBar}></View>
+    <View style={{...styles.card, flexDirection: 'column', alignItems: 'center', padding: 12}}>
+      <View style={styles.editForm}>
+        <View style={styles.editField}>
+          <Text style={styles.editLabel}>POWER DRAW</Text>
+          <View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize}}>
             <TextInput
-              style={{...globalStyles.textInput, ...styles.editNotesInput}}
+              style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}}
+              value={values.powerDraw}
+              onChangeText={powerDraw => setValues({...values, powerDraw})}
+              textAlign={'center'}
+              keyboardAppearance={'dark'}
+              keyboardType={'decimal-pad'}
+              maxLength={12}
+              selectionColor={COLORS.GOLD}
+              editable={!saving}
+            />
+          </View>
+        </View>
+        <View style={styles.editField}>
+          <Text style={styles.editLabel}>RENT</Text>
+          <View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize}}>
+            <TextInput
+              style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}}
+              value={values.rentalCost}
+              onChangeText={rentalCost => setValues({...values, rentalCost})}
+              textAlign={'center'}
+              keyboardAppearance={'dark'}
+              keyboardType={'decimal-pad'}
+              maxLength={12}
+              selectionColor={COLORS.GOLD}
+              editable={!saving}
+            />
+          </View>
+        </View>
+        <View style={styles.editField}>
+          <Text style={styles.editLabel}>NOTES</Text>
+          <View style={{...globalStyles.modalField, ...styles.editNotesWrapper}}>
+            <TextInput
+              style={{...globalStyles.textInput, ...styles.editNotesInput, height: notesHeight}}
               value={values.notes}
               onChangeText={notes => setValues({...values, notes})}
+              onContentSizeChange={event => setNotesHeight(Math.max(40, event.nativeEvent.contentSize.height))}
               placeholder={'NOTES'}
               placeholderTextColor={COLORS.LIGHT_GRAY}
               keyboardAppearance={'dark'}
               maxLength={500}
               multiline
+              scrollEnabled={false}
               selectionColor={COLORS.GOLD}
               editable={!saving}
             />
@@ -307,12 +288,12 @@ const EditView = ({gearItem, onSave, onClose}: {
       </View>
 
       {saveError !== '' && <Text style={styles.editError}>{saveError}</Text>}
-      <View style={globalStyles.modalExitButtons}>
+      <View style={{...globalStyles.modalExitButtons, width: '100%'}}>
         <TouchableOpacity onPress={onClose} disabled={saving}>
           <Ionicons name={'close-circle'} color={COLORS.RED} size={50}/>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => {void saveChanges()}} disabled={!isValid || saving}>
-          <Ionicons name={'checkmark-circle'} color={isValid && !saving ? COLORS.GREEN : COLORS.LIGHT_GRAY} size={50}/>
+        <TouchableOpacity onPress={() => {void saveChanges()}} disabled={!isValid || !hasChanges || saving}>
+          <Ionicons name={'checkmark-circle'} color={isValid && hasChanges && !saving ? COLORS.GREEN : COLORS.LIGHT_GRAY} size={50}/>
         </TouchableOpacity>
       </View>
     </View>
@@ -488,38 +469,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row'
   },
 
-  editCardRow: {
-    flexDirection: 'row'
+  editForm: {
+    width: '100%',
+    alignItems: 'center'
   },
 
   editField: {
-    alignItems: 'flex-end',
+    width: '100%',
+    alignItems: 'center',
     marginTop: 4
   },
 
-  editInputWrapper: {
+  editLabel: {
+    color: COLORS.WHITE,
+    fontWeight: 'bold'
+  },
+
+  editNotesWrapper: {
+    alignSelf: 'stretch',
     margin: 4,
-    padding: 4,
-    width: 90
-  },
-
-  editInput: {
-    width: 75
-  },
-
-  editNotes: {
-    marginTop: 'auto',
-    padding: 5,
-    backgroundColor: COLORS.GOLD,
-    borderBottomRightRadius: 3,
-    borderTopLeftRadius: 5
+    padding: 4
   },
 
   editNotesInput: {
     alignSelf: 'stretch',
-    minWidth: 150,
-    minHeight: 50,
-    maxWidth: 190,
     textAlignVertical: 'top'
   },
 

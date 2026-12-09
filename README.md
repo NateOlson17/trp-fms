@@ -4,9 +4,9 @@
 
 ## GENERAL
 
--Find a better way to handle GearContainer. Lots of manually initializing blank instances, and the type GearListContainer is very similar. It's also hard to search within GearContainer
 -Login via Technician object, pass user Technician object and online status as Context. Use this context to disable certain features. Set up firebase rules accordingly
 -Update DB content
+-input keyboards lose "done" button after closing then opening modals.
 
 ## EVENT SCREEN
 
@@ -17,10 +17,11 @@
 -Overall stats by month
 -payments owed in next few days and other action items
 -Add sheet view toggle
+-Search
 
 ## EVENT DETAIL
 
--Button for next step in process or back or skip
+-Button for next step in process or back if back is logically sensible (requote vs confirm buttons)
 -Fix scrolling/expansion
 -When adding gear, account for loss in quantity due to gear already being out on that day
 -Set up days system for GearList
@@ -35,9 +36,6 @@
 
 ## LABOR SCREEN
 
--Filter reset: force rerender of location radio
--Edit button
--Better UI for selecting roles, get rid of text and use arrow only? Text only prop on Dropdown component
 -Option to generate 1099
 -Outline tech in red if unpaid for anything. Show amount as numbered bubble much like ServiceTickets on gear card
 -Individual calendar for each tech (show confirmed/unconfirmed dates in different colors)

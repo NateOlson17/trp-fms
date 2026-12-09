@@ -45,7 +45,8 @@ const getTechs = async() => {
 
   if (snapshot.exists()) {
     snapshot.forEach(tech => {
-      newTechs.push(new Technician({...tech.val(), key: tech.key})); //create new Technician with DB data
+      const techData = tech.val();
+      newTechs.push(new Technician({...techData, archived: techData.archived ?? techData.old ?? false, key: tech.key})); //create new Technician with DB data
     });
   } else {console.log('TECHS OFFLINE');}
 

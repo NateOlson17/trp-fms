@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Text} from 'react-native';
+import { Alert, View, TouchableOpacity, StyleSheet, Text} from 'react-native';
 import * as Linking from 'expo-linking';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,7 +10,23 @@ import Technician from '@/src/models/Technician';
 import globalStyles, { COLORS } from '@/src/globals';
 
 
-const TechCard = React.memo((props: {tech: Technician}) => (
+const TechCard = React.memo((props: {tech: Technician, onEdit: (tech: Technician) => void}) => {
+  const confirmArchive = () => Alert.alert('Archive technician?', `"${props.tech.name}" will be archived and kept in the system.`, [
+    {text: 'Cancel', style: 'cancel'},
+    {
+      text: 'Archive',
+      style: 'destructive',
+      onPress: async () => {
+        try {
+          await props.tech.archive();
+        } catch (error) {
+          Alert.alert('Unable to archive technician', error instanceof Error ? error.message : String(error));
+        }
+      }
+    }
+  ]);
+
+  return (
   <View style={styles.card}>
     <View style={{flexDirection: 'row'}}>
       <View style={styles.cardName}>
@@ -20,10 +36,10 @@ const TechCard = React.memo((props: {tech: Technician}) => (
         <Text style={styles.cardBubbleText}>{props.tech.location}</Text>
       </View>
 
-      <TouchableOpacity style={{marginLeft: 'auto', marginTop: 3}} onPress={() => {}}>
+      <TouchableOpacity style={{marginLeft: 'auto', marginTop: 3}} onPress={() => props.onEdit(props.tech)}>
         <Ionicons name={'create-outline'} color={COLORS.GOLD} size={30}/>
       </TouchableOpacity>
-      <TouchableOpacity style={{marginLeft: 5, marginTop: 3, marginRight: 4}} onPress={props.tech.delete}>
+      <TouchableOpacity style={{marginLeft: 5, marginTop: 3, marginRight: 4}} onPress={confirmArchive}>
         <Ionicons name={'trash-outline'} color={COLORS.RED} size={30}/>
       </TouchableOpacity>
     </View>
@@ -55,7 +71,7 @@ const TechCard = React.memo((props: {tech: Technician}) => (
         </View>
       }
       {Object.entries(props.tech.roles).filter(role => role[1] != 0).map(role =>
-          <View style={styles.cardBubble}>
+          <View key={role[0]} style={styles.cardBubble}>
             <Text style={styles.cardBubbleText}>{`${(role[0] == 'lsr' ? role[0] : role[0].slice(0, 1)).toUpperCase()}${4 - role[1]}`}</Text>
           </View>
       )}
@@ -69,7 +85,8 @@ const TechCard = React.memo((props: {tech: Technician}) => (
         </View>
       }  
   </View>
-))
+  )
+})
 
 const styles = StyleSheet.create({
 card: {

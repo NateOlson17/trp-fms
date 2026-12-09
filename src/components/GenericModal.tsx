@@ -6,7 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import globalStyles, { COLORS } from '@/src/globals';
 
 
-const GenericModal = (props: PropsWithChildren<{onClose: () => void, onSubmit: () => void, submitValidated: boolean, title: string}>) => (
+const GenericModal = (props: PropsWithChildren<{onClose: () => void, onSubmit: () => void | Promise<void>, submitValidated: boolean, title: string}>) => (
   <Modal animationType='fade' transparent={true} onRequestClose={props.onClose}>
     <View style={styles.modal}>
       <Text style={{...globalStyles.textInput, fontSize: 18, marginBottom: 10, marginTop: 5}}>{props.title}</Text>
@@ -16,7 +16,7 @@ const GenericModal = (props: PropsWithChildren<{onClose: () => void, onSubmit: (
           <TouchableOpacity onPress={props.onClose}>
             <Ionicons name={'close-circle'} color={COLORS.RED} size={70}/>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => {if (props.submitValidated) {props.onSubmit(); props.onClose();}}}>
+          <TouchableOpacity onPress={async () => {if (props.submitValidated) {await props.onSubmit(); props.onClose();}}}>
             <Ionicons name={'checkmark-circle'} color={props.submitValidated ? COLORS.GREEN : COLORS.LIGHT_GRAY} size={70}/>
           </TouchableOpacity>
         </View>

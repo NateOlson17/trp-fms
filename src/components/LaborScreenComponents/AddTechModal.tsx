@@ -10,14 +10,53 @@ import GenericModal from '@/src/components/GenericModal'
 import globalStyles, { COLORS, STD_OPTIONS } from '@/src/globals';
 import Radio from '../Radio';
 
-const AddTechModal = ({onClose}: {onClose: () => void}) => {
-  const [newTech, setNewTech] = useState(new Technician({name: '', roles: {lx: 0, ax: 0, lsr: 0, vdo: 0}, location: 'CO', contact: '', notes: '', key: ''}));
+const AddTechModal = ({onClose, tech}: {onClose: () => void, tech?: Technician}) => {
+  const [newTech, setNewTech] = useState(() => new Technician(tech ? {
+    name: tech.name,
+    roles: {...tech.roles},
+    location: tech.location,
+    contact: tech.contact,
+    notes: tech.notes,
+    key: tech.key
+  } : {name: '', roles: {lx: 0, ax: 0, lsr: 0, vdo: 0}, location: 'CO', contact: '', notes: '', key: ''}));
+  const hasChanges = !!tech && (
+    newTech.name !== tech.name
+    || newTech.contact !== tech.contact
+    || newTech.location !== tech.location
+    || newTech.notes !== tech.notes
+    || newTech.roles.lx !== tech.roles.lx
+    || newTech.roles.ax !== tech.roles.ax
+    || newTech.roles.lsr !== tech.roles.lsr
+    || newTech.roles.vdo !== tech.roles.vdo
+  );
 
   return (
-    <GenericModal title='ADD TECHNICIAN' onClose={onClose} onSubmit={() => {(new Technician(newTech)).pushToDB();}} submitValidated={!!(newTech.name && newTech.contact)}>
+    <GenericModal
+      title={tech ? 'EDIT TECHNICIAN' : 'ADD TECHNICIAN'}
+      onClose={onClose}
+      onSubmit={async () => {
+        if (tech) {
+          await tech.updateDetails({
+            name: newTech.name,
+            contact: newTech.contact,
+            roles: newTech.roles,
+            location: newTech.location,
+            notes: newTech.notes
+          });
+        } else {
+          new Technician(newTech).pushToDB();
+        }
+      }}
+      submitValidated={!!(
+        newTech.name
+        && (/^\d{10}$/.test(newTech.contact) || newTech.contact.includes('@'))
+        && (!tech || hasChanges)
+      )}
+    >
       <View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize, width: 160, alignSelf: 'center'}}>
         <TextInput
           style={{...globalStyles.textInput, ...globalStyles.modalFieldSize, marginRight: 'auto', width: 140}}
+          value={newTech.name}
           onChangeText={text => setNewTech({...newTech, name: text})}
           placeholder={'NAME'}
           placeholderTextColor={COLORS.LIGHT_GRAY}
@@ -34,6 +73,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
       <View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize, width: 160, alignSelf: 'center'}}>
         <TextInput
           style={{...globalStyles.textInput, ...globalStyles.modalFieldSize, marginRight: 'auto', width: 140}}
+          value={newTech.contact}
           onChangeText={text => setNewTech({...newTech, contact: text})}
           placeholder={'CONTACT'}
           placeholderTextColor={COLORS.LIGHT_GRAY}
@@ -49,7 +89,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
 
 			<Radio
 				data={STD_OPTIONS.locations}
-				defaultOption={{key: 'CO', val: 'CO'}}
+				defaultOption={{key: newTech.location, val: newTech.location}}
 				onSelect={option => setNewTech({...newTech, location: option.val})}
 				style={{margin: 'auto'}}
 			/>	
@@ -58,6 +98,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
 				<View style={styles.sliderWrapper}>
 					<Slider
 						step={1}
+						value={newTech.roles.lx}
 						maximumValue={3}
 						minimumTrackTintColor={COLORS.WEAK_BROWN}
 						maximumTrackTintColor={COLORS.LIGHT_GRAY}
@@ -79,6 +120,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
 				<View style={styles.sliderWrapper}>
 					<Slider
 						step={1}
+						value={newTech.roles.ax}
 						maximumValue={3}
 						minimumTrackTintColor={COLORS.WEAK_BROWN}
 						maximumTrackTintColor={COLORS.LIGHT_GRAY}
@@ -100,6 +142,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
 				<View style={styles.sliderWrapper}>
 					<Slider
 						step={1}
+						value={newTech.roles.vdo}
 						maximumValue={3}
 						minimumTrackTintColor={COLORS.WEAK_BROWN}
 						maximumTrackTintColor={COLORS.LIGHT_GRAY}
@@ -121,6 +164,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
 				<View style={styles.sliderWrapper}>
 					<Slider
 						step={1}
+						value={newTech.roles.lsr}
 						maximumValue={3}
 						minimumTrackTintColor={COLORS.WEAK_BROWN}
 						maximumTrackTintColor={COLORS.LIGHT_GRAY}
@@ -143,6 +187,7 @@ const AddTechModal = ({onClose}: {onClose: () => void}) => {
       <View style={globalStyles.modalField}>
 				<TextInput
 					style={{...globalStyles.textInput, minWidth: 200, minHeight: 30, marginRight: 'auto'}}
+					value={newTech.notes}
 					onChangeText={text => setNewTech({...newTech, notes: text})}
 					placeholder={'NOTES'}
 					placeholderTextColor={COLORS.LIGHT_GRAY}

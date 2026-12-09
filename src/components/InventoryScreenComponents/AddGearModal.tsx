@@ -10,7 +10,7 @@ import globalStyles, { COLORS, KeyVal, STD_OPTIONS } from '@/src/globals';
 import Radio from '@/src/components/Radio';
 
 
-const AddGearModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void}) => {
+const AddGearModal = ({gear, onClose, onGearAdded}: {gear: GearContainer, onClose: () => void, onGearAdded: (isNewItem: boolean) => void}) => {
   const [currentExpanded, setCurrentExpanded] = useState('');
   const [newGearContainer, setNewGearContainer] = useState<keyof GearContainer>('' as keyof GearContainer);
   const [newGear, setNewGear] = useState<Partial<Gear> | undefined>(undefined);
@@ -26,16 +26,18 @@ const AddGearModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void
           const g = newGear as Gear;
           new Gear({
             ...g,
-            avgPurchaseCost: g.avgPurchaseCost / g.qtyOwned,
+            avgPurchaseCost: g.qtyOwned > 0 ? g.avgPurchaseCost / g.qtyOwned : 0,
             locations: [{location: g.locations? g.locations[0].location : 'CO', qty: g.qtyOwned}],
             purchaseDates: [{qty: g.qtyOwned, date: new Date().getTime(), cost: g.avgPurchaseCost, location: g.locations? g.locations[0].location : 'CO', notes: g.notes}]
           }).addToContainer(newGearContainer);
+          onGearAdded(true);
         } else {
           currentGear?.addQty(addToCurrent.qty as number, addToCurrent.cost as number, addToCurrent.location || 'CO', addToCurrent.notes || '');
+          onGearAdded(false);
         }
       }}
       submitValidated={newGear ? 
-        typeof newGear.rentalCost === 'number' && typeof newGear.avgPurchaseCost === 'number' && typeof newGear.powerDraw === 'number' && typeof newGear.qtyOwned === 'number'
+        typeof newGear.rentalCost === 'number' && typeof newGear.avgPurchaseCost === 'number' && typeof newGear.powerDraw === 'number' && typeof newGear.qtyOwned === 'number' && newGear.qtyOwned > 0
       :
         typeof addToCurrent.qty === 'number' && typeof addToCurrent.cost === 'number'
       }
@@ -86,7 +88,7 @@ const AddGearModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void
               <TextInput
                 style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}}
                 textAlign={'center'}
-                onChangeText={text => setAddToCurrent({...addToCurrent, qty: Number(text) || undefined})}
+                onChangeText={text => setAddToCurrent({...addToCurrent, qty: text === '' ? undefined : Number(text)})}
                 placeholder={'QTY'}
                 placeholderTextColor={COLORS.LIGHT_GRAY}
                 enterKeyHint={'done'}
@@ -237,7 +239,7 @@ const AddGearModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void
                 <TextInput
                   style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}}
                   textAlign={'center'}
-                  onChangeText={text => setNewGear({...newGear, qtyOwned: Number(text) || undefined})}
+                  onChangeText={text => setNewGear({...newGear, qtyOwned: text === '' ? undefined : Number(text)})}
                   placeholder={'QTY'}
                   placeholderTextColor={COLORS.LIGHT_GRAY}
                   enterKeyHint={'done'}

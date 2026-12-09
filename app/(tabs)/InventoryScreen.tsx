@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TouchableOpacity, View, StyleSheet, useAnimatedValue, Animated, TextInput } from 'react-native';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -62,8 +62,23 @@ const InventoryScreen = () => {
   const [currentExpanded, setCurrentExpanded] = useState(''); //track current expanded GearExpandable to force all others closed
   const [searchText, setSearchText] = useState('');
 
-  const defaultFilters = useMemo(() => getDefaultGearFilters(gear), [gear]);
+  const [gearRevision, setGearRevision] = useState(0);
+  const defaultFilters = useMemo(() => getDefaultGearFilters(gear), [gear, gearRevision]);
   const [filters, setFilters] = useState<GearFilters>(() => copyGearFilters(defaultFilters));
+  const gearBeforeAdd = useRef(gear);
+  const resetFiltersAfterAdd = useRef(false);
+  const recalculateAfterAdd = useRef(false);
+
+  useEffect(() => {
+    const gearChanged = gear !== gearBeforeAdd.current;
+    if (gearChanged) gearBeforeAdd.current = gear;
+
+    if (resetFiltersAfterAdd.current && (gearChanged || recalculateAfterAdd.current)) {
+      resetFiltersAfterAdd.current = false;
+      recalculateAfterAdd.current = false;
+      setFilters(copyGearFilters(defaultFilters));
+    }
+  }, [defaultFilters, gear]);
 
   const [searchShifted, setSearchShifted] = useState(false); //search bar shifts up when keyboard visible
   const searchShift = useAnimatedValue(0);
@@ -140,7 +155,17 @@ const InventoryScreen = () => {
         </View>
       </View>
 
-      {addModalVisible && <AddGearModal gear={gear} onClose={() => setAddModalVisible(false)}/>}
+      {addModalVisible && <AddGearModal
+        gear={gear}
+        onClose={() => setAddModalVisible(false)}
+        onGearAdded={isNewItem => {
+          resetFiltersAfterAdd.current = true;
+          if (!isNewItem) {
+            recalculateAfterAdd.current = true;
+            setGearRevision(revision => revision + 1);
+          }
+        }}
+      />}
       {ticketModalVisible && <AddTicketModal gear={gear} onClose={() => setTicketModalVisible(false)}/>}
       {filterModalVisible && <FilterGearModal gear={gear} currFilters={filters} onClose={(newFilters) => {setFilterModalVisible(false); setFilters(newFilters);}} onReset={() => setFilters(copyGearFilters(defaultFilters))}/>}
     </View>
