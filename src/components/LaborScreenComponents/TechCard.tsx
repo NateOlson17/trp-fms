@@ -116,6 +116,7 @@ card: {
   },
 
   rolesContainer: {
+    flexDirection: 'row',
     marginRight: 'auto',
     marginLeft: 5,
     marginTop: 10

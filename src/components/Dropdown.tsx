@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, FlatList, ViewStyle, TextInput } from 'react-native';
 
 import { COLORS, KeyVal } from '@/src/globals';
@@ -38,14 +38,6 @@ const Dropdown = (props: DropdownProps | DropdownPropsWithExpand) => {
   const [currentSelection, setCurrentSelection] = useState({key: placeholderText || '', val: null});
   const [expanded, setExpanded] = useState(false);
   const [typedText, setTypedText] = useState('');
-
-  // useEffect(()=>{
-  //   if (!props.data.map(item => item.key).includes(typedText)) {
-  //     setTypedText('');
-  //     setCurrentSelection({key: placeholderText || '', val: null});
-  //     onSelect(currentSelection, false);
-  //   }
-  // }, [props.data]);
 
   if (expandLogic && expanded && currentExpanded !== name) setExpanded(false);
 

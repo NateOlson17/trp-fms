@@ -116,8 +116,8 @@ const GearListItem = React.memo(({item, index, availableGear, eventLocation, gea
 					setGearList(newList);
 				}}><Text style={globalStyles.textInput}>UPDATE</Text></TouchableOpacity>
 			}
-			<Text style={globalStyles.textInput}>{'$' + currGear.rentalCost}</Text>
-			<Text style={globalStyles.textInput}>{'$' + (currGear.rentalCost * currQty)}</Text>
+			<Text style={globalStyles.textInput}>{`$${currGear.rentalCost}`}</Text>
+			<Text style={globalStyles.textInput}>{`$${currGear.rentalCost * currQty}`}</Text>
 		</View>
 	)
 });
@@ -197,8 +197,8 @@ const GearListComp = (props: {name: string, gear: Gear[], gearList: GearList, ev
 								currentExpanded={currentExpanded}
 							/>
 
-							{currGear && <Text style={globalStyles.textInput}>{'$' + currGear.rentalCost}</Text>}
-							{currGear && currQty && <Text style={globalStyles.textInput}>{'$' + (currGear.rentalCost * currQty)}</Text>}
+							{currGear && <Text style={globalStyles.textInput}>{`$${currGear.rentalCost}`}</Text>}
+							{currGear && currQty > 0 && <Text style={globalStyles.textInput}>{`$${currGear.rentalCost * currQty}`}</Text>}
 						</View>
 					)
 				}}
@@ -207,38 +207,112 @@ const GearListComp = (props: {name: string, gear: Gear[], gearList: GearList, ev
 	)
 }
 
-const StatusView = (props: {event: Event}) => (
-	<FlatList
-		data={Object.values(STATUS)}
-		renderItem={({item}) => (
-			<View style={{alignContent: 'center', margin: 10, marginTop: 20, marginBottom: 25, marginLeft: item.step == 0 ? 0 : 10, width: item.step == 6 ? 80 : 110}}>
-				<View style={{flexDirection: 'row', opacity: item.step <= props.event.status.step ? 1 : .5}}>
-					<View style={{...styles.progressBubble, backgroundColor: item.color}}/>
-					{item.step != 6 && <Ionicons name={'chevron-forward-outline'} color={COLORS.WHITE} size={40}/>}
+const StatusView = (props: {event: Event}) => {
+	const statusListRef = useRef<FlatList<STATUS> | null>(null);
+	const [listWidth, setListWidth] = useState(0);
+	const statusStep = props.event.status.step;
+	const previousStatusStep = useRef(statusStep);
+	const leadingPadding = Math.max(0, (listWidth - 120) / 2);
+	const trailingPadding = Math.max(0, (listWidth - 100) / 2);
+
+	useEffect(() => {
+		if (previousStatusStep.current === statusStep) return;
+		previousStatusStep.current = statusStep;
+		statusListRef.current?.scrollToIndex({index: statusStep, animated: true, viewPosition: 0.5});
+	}, [statusStep]);
+
+	return (
+		<FlatList
+			ref={statusListRef}
+			data={Object.values(STATUS)}
+			renderItem={({item}) => (
+				<View style={{alignContent: 'center', margin: 10, marginTop: 20, marginBottom: 25, marginLeft: item.step == 0 ? 0 : 10, width: item.step == 6 ? 80 : 110}}>
+					<View style={{flexDirection: 'row', opacity: item.step <= props.event.status.step ? 1 : .5}}>
+						<View style={{...styles.progressBubble, backgroundColor: item.color}}/>
+						{item.step != 6 && <Ionicons name={'chevron-forward-outline'} color={COLORS.WHITE} size={40}/>}
+					</View>
+					<Text style={globalStyles.textInput}>{item.name}</Text>
 				</View>
-				<Text style={globalStyles.textInput}>{item.name}</Text>
-			</View>
-		)}
-		horizontal
-		showsHorizontalScrollIndicator={false}
-		initialScrollIndex={props.event.status.step ? props.event.status.step - 1 : 0}
-		keyExtractor={item => item.name}
-		initialNumToRender={7}
-		getItemLayout={(data, index) => ({length: 110, offset: index * 110, index})}
-	/>
-)
+			)}
+			horizontal
+			showsHorizontalScrollIndicator={false}
+			initialScrollIndex={props.event.status.step ? props.event.status.step - 1 : 0}
+			keyExtractor={item => item.name}
+			initialNumToRender={7}
+			onLayout={event => setListWidth(event.nativeEvent.layout.width)}
+			contentContainerStyle={{paddingLeft: leadingPadding, paddingRight: trailingPadding}}
+			getItemLayout={(_, index) => {
+				const itemWidth = index === 6 ? 80 : 110;
+				const itemMarginLeft = index === 0 ? 0 : 10;
+				return {
+					length: itemWidth + itemMarginLeft + 10,
+					offset: leadingPadding + (index === 0 ? 0 : 120 + (index - 1) * 130),
+					index
+				};
+			}}
+		/>
+	);
+}
+
+type StatusAction = {label: string, status: STATUS, primary?: boolean}
+
+const getStatusActions = (status: STATUS): StatusAction[] => {
+	switch (status.step) {
+		case STATUS.RESERVED.step:
+			return [{label: 'QUOTE', status: STATUS.QUOTED, primary: true}];
+		case STATUS.QUOTED.step:
+			return [
+				{label: 'REQUOTE', status: STATUS.QUOTED},
+				{label: 'CONFIRM', status: STATUS.CONFIRMED, primary: true}
+			];
+		case STATUS.CONFIRMED.step:
+			return [
+				{label: 'REQUOTE', status: STATUS.QUOTED},
+				{label: 'OUTBOUND', status: STATUS.OUTBOUNDED, primary: true}
+			];
+		case STATUS.OUTBOUNDED.step:
+			return [{label: 'INBOUND', status: STATUS.INBOUNDED, primary: true}];
+		case STATUS.INBOUNDED.step:
+			return [
+				{label: 'MARK PAID', status: STATUS.PAID},
+				{label: 'INVOICE', status: STATUS.INVOICED, primary: true}
+			];
+		case STATUS.INVOICED.step:
+			return [
+				{label: 'INVOICE', status: STATUS.INVOICED},
+				{label: 'MARK PAID', status: STATUS.PAID, primary: true}
+			];
+		default:
+			return [];
+	}
+}
+
+const hasEventDayStarted = (event: Event) => {
+	const today = new Date();
+	today.setHours(0, 0, 0, 0);
+	const eventDate = new Date(event.startDate);
+	eventDate.setHours(0, 0, 0, 0);
+	return today.getTime() >= eventDate.getTime();
+}
+
+const isStatusProgressionBlocked = (event: Event, targetStatus: STATUS) =>
+	targetStatus.step > event.status.step &&
+	targetStatus.step >= STATUS.INBOUNDED.step &&
+	!hasEventDayStarted(event);
 
 
 const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction: -1 | 1) => boolean, onNavigateShowDay: (direction: -1 | 1) => boolean, currDate: number, techs: Technician[], gear: GearContainer, events: Event[]}) => {
 	const {width: screenWidth} = useWindowDimensions();
 	const [selectedEvent, setSelectedEvent] = useState(props.events[0]);
 	const [expanded, setExpanded] = useState(false);
+	const [statusUpdating, setStatusUpdating] = useState(false);
 	const currHeight = useRef(175)
 	const animHeight = React.useRef(new Animated.Value(175)).current;
 	const daySwipeOffset = useRef(new Animated.Value(0)).current;
 	const pendingSwipeDirection = useRef<-1 | 1 | null>(null);
 	const statusTouchActive = useRef(false);
 	const eventListTouchActive = useRef(false);
+	const statusUpdateActive = useRef(false);
 
 	useEffect(() => {
 		if (!props.events.length) {
@@ -269,6 +343,26 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 			...selectedEvent.gear.filter(item => !categoryGearKeys.has(item.key)),
 			...gearList.map(item => ({qty: item.qty, key: item.gear.key}))
 		]);
+	};
+
+	const updateSelectedEventStatus = async (action: string, status: STATUS) => {
+		if (statusUpdateActive.current) return;
+		if (isStatusProgressionBlocked(selectedEvent, status)) {
+			Alert.alert('Action unavailable', 'INBOUND and later status changes are available on the event day.');
+			return;
+		}
+
+		statusUpdateActive.current = true;
+		setStatusUpdating(true);
+		console.log(`Event action: ${action} for "${selectedEvent.name}" (status -> ${status.name})`);
+		try {
+			await selectedEvent.setStatus(status);
+		} catch (error) {
+			Alert.alert('Unable to update event status', error instanceof Error ? error.message : String(error));
+		} finally {
+			statusUpdateActive.current = false;
+			setStatusUpdating(false);
+		}
 	};
 
 	const confirmDeleteSelectedEvent = () => {
@@ -338,8 +432,10 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 				setExpanded(false)
 			}
 		}
-		
 	});
+
+	const statusActions = getStatusActions(selectedEvent.status);
+	const hasBlockedStatusActions = statusActions.some(action => isStatusProgressionBlocked(selectedEvent, action.status));
 
 	return (
 			<Animated.View style={{...styles.swipeWrapper, transform: [{translateX: daySwipeOffset}]}}>
@@ -388,6 +484,28 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 							<StatusView event={selectedEvent}/>
 						</View>
 
+						<View style={styles.statusActions}>
+							{statusActions.map(action => {
+								const actionBlocked = isStatusProgressionBlocked(selectedEvent, action.status);
+								return (
+									<TouchableOpacity
+										key={action.label}
+										accessibilityRole={'button'}
+										disabled={statusUpdating || actionBlocked}
+										onPress={() => updateSelectedEventStatus(action.label, action.status)}
+										style={[
+											styles.statusActionButton,
+											action.primary ? styles.primaryStatusAction : styles.secondaryStatusAction,
+											(statusUpdating || actionBlocked) && styles.disabledStatusAction
+										]}
+									>
+										<Text style={globalStyles.textInput}>{action.label}</Text>
+									</TouchableOpacity>
+								);
+							})}
+						</View>
+						{hasBlockedStatusActions && <Text style={styles.statusActionHint}>INBOUND AND LATER AVAILABLE ON EVENT DAY</Text>}
+
 						{expanded &&
 							<View style={{margin: 10}}>
 								<GearListComp name={'SHOW CONTROL EQUIPMENT'} gear={props.gear.showControl} gearList={getEventGearList('showControl')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('showControl', newList)}/>
@@ -435,6 +553,47 @@ const styles = StyleSheet.create({
 	deleteEventButton: {
 		alignSelf: 'center',
 		paddingHorizontal: 4
+	},
+
+	statusActions: {
+		flexDirection: 'row',
+		justifyContent: 'center',
+		marginHorizontal: 10,
+		marginBottom: 10
+	},
+
+	statusActionHint: {
+		color: COLORS.LIGHT_GRAY,
+		fontSize: 12,
+		textAlign: 'center',
+		marginHorizontal: 10,
+		marginBottom: 8
+	},
+
+	statusActionButton: {
+		flex: 1,
+		alignItems: 'center',
+		justifyContent: 'center',
+		minHeight: 40,
+		marginHorizontal: 5,
+		paddingHorizontal: 8,
+		borderRadius: 8
+	},
+
+	primaryStatusAction: {
+		backgroundColor: COLORS.GOLD,
+		borderColor: COLORS.GOLD,
+		borderWidth: 2
+	},
+
+	secondaryStatusAction: {
+		backgroundColor: COLORS.BLACK,
+		borderColor: COLORS.GOLD,
+		borderWidth: 2
+	},
+
+	disabledStatusAction: {
+		opacity: 0.5
 	},
 
 	handle: {

@@ -159,6 +159,12 @@ export default class Event {
 		requestDBUpdate();
 	}
 
+	setStatus = async (newStatus: STATUS) => {
+		await set(ref(rtdb, `EventContainer/${this.key}/status`), newStatus);
+		this.status = newStatus;
+		requestDBUpdate();
+	}
+
 	delete = async () => {
 		await remove(ref(rtdb, `EventContainer/${this.key}`));
 		requestDBUpdate();

@@ -7,22 +7,23 @@
 -Login via Technician object, pass user Technician object and online status as Context. Use this context to disable certain features. Set up firebase rules accordingly
 -Update DB content
 -input keyboards lose "done" button after closing then opening modals.
+-Clean up syntax and readability
 
 ## EVENT SCREEN
 
+-notifs window, events coming up that arent confirmed, TODOs w.r.t inbounding, payments due soon, other action items, etc.
 !-Write Event.getGear function. Keep in mind that Gear.key is 'lxFixtures/asdoqwm4392m' for example. DONT FORGET THAT I WIPED DB!!! MAKE SURE THAT TECHNICIAN IS STILL SAVED AS STRING KEY WHEN CREATING EVENT. MODIFY SETGEAR FUNCTION ON EVENT TO MAP BACK TO STRINGS BEFORE SAVING AS WELL! CHANGE STATE VARS TO BE NAMED managerKey or gearKeyList ETC FOR READABILITY.
 -Search/filter buttons, re render calendar after adding/filtering/searching (immutable markedDates list?)
 -Edit button
 -Custom styling on events to show number of events on a day, overlapping events, etc. Make selected day and current day more obvious
 -Overall stats by month
--payments owed in next few days and other action items
 -Add sheet view toggle
 -Search
 
 ## EVENT DETAIL
 
--Button for next step in process or back if back is logically sensible (requote vs confirm buttons)
--Fix scrolling/expansion
+-Make status buttons functional
+-dropdown clipping issues and exclusivity issues
 -When adding gear, account for loss in quantity due to gear already being out on that day
 -Set up days system for GearList
 -Option to delete gear
