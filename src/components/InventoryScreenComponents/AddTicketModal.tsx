@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import ServiceTicket from '@/src/models/ServiceTicket';
-import Gear, { GearContainer } from '@/src/models/Gear';
+import Gear, { GearCategory, GearContainer } from '@/src/models/Gear';
 
 import Dropdown from '@/src/components/Dropdown';
 import GenericModal from '@/src/components/GenericModal';
@@ -12,7 +12,7 @@ import globalStyles, { COLORS, KeyVal, STD_OPTIONS } from '@/src/globals';
 
 
 const AddTicketModal = ({gear, onClose}: {gear: GearContainer, onClose: () => void}) => {
-  const [newGearContainer, setNewGearContainer] = useState<keyof GearContainer>('' as keyof GearContainer)
+  const [newGearCategory, setNewGearCategory] = useState<GearCategory | null>(null)
   const [newTicket, setNewTicket] = useState(new ServiceTicket({qty: 0, location: 'CO', date: new Date().getTime(), notes: ''}));
   const [gearItem, setGearItem] = useState<Gear | null>(null)
   const [currentExpanded, setCurrentExpanded] = useState('')
@@ -25,8 +25,8 @@ const AddTicketModal = ({gear, onClose}: {gear: GearContainer, onClose: () => vo
       <View style={{flexDirection: 'row'}}>
         <Dropdown 
           data={STD_OPTIONS.containers} 
-          onSelect={(item: KeyVal<keyof GearContainer>) => {
-            setNewGearContainer(item.val);
+          onSelect={(item: KeyVal<GearCategory>) => {
+            setNewGearCategory(item.val);
             setGearItem(null);
           }}
           placeholderText={'CATEGORY'}
@@ -47,8 +47,8 @@ const AddTicketModal = ({gear, onClose}: {gear: GearContainer, onClose: () => vo
 
       <View style={{flexDirection: 'row'}}>
         <Dropdown
-          isDisabled={!newGearContainer}
-          data={newGearContainer ? gear[newGearContainer].map(item => ({key: item.name, val: item})) : []} 
+          isDisabled={!newGearCategory}
+          data={newGearCategory ? gear[newGearCategory].map(item => ({key: item.name, val: item})) : []}
           onSelect={(item: KeyVal<Gear>) => setGearItem(item.val)}
           placeholderText={'ITEM'}
           style={globalStyles.dropdown}

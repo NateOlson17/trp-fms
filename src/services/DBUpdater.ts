@@ -1,6 +1,6 @@
 import { get, ref } from 'firebase/database';
 
-import Gear, { GearContainer } from '@/src/models/Gear';
+import Gear, { createEmptyGearContainer, GEAR_CATEGORIES } from '@/src/models/Gear';
 import Technician from '@/src/models/Technician';
 import Event from '@/src/models/Event';
 
@@ -12,13 +12,18 @@ import { registerDBUpdateHandler } from '@/src/services/DBUpdateHandler';
 
 const getGear = async() => {
   const snapshot = await get(ref(rtdb, 'GearContainer'));
-  let newGear: GearContainer = {infrastructure: [], laserFixtures: [], lxFixtures: [], sfx: [], showControl: [], cable: []};
+  const newGear = createEmptyGearContainer();
 
   if (snapshot.exists()) {
-    snapshot.forEach(container => { //for each category object in master container (infrastructure, lxFixtures, etc)
-      container.forEach(gearItem => { //for each Gear item in category
-        newGear[container.key as keyof GearContainer].push(new Gear({...gearItem.val(), key: `${container.key}/${gearItem.key}`})); //get key of current category and push to corresponding Gear array a new Gear object with data from current item
-        //structure of gear state is now a GearContainer object consisting of arrays for each category. Each array contains Gear objects
+    snapshot.forEach(container => {
+      const category = GEAR_CATEGORIES.find(item => item === container.key);
+      if (!category) {
+        console.error(`Unknown gear category in Firebase: "${container.key}"`);
+        return;
+      }
+
+      container.forEach(gearItem => {
+        newGear[category].push(new Gear({...gearItem.val(), key: `${container.key}/${gearItem.key}`}));
       });
     });
   } else {console.log('GEAR OFFLINE');}

@@ -1,8 +1,8 @@
 import { push, ref, remove, set } from 'firebase/database';
 
-import Gear from '@/src/models/Gear';
+import Gear, { GearCategory } from '@/src/models/Gear';
 
-import { COLORS, useMasterGear, useMasterTechs } from '@/src/globals';
+import { COLORS, useMasterTechs } from '@/src/globals';
 
 import requestDBUpdate from '@/src/services/DBUpdateHandler';
 import rtdb from '@/src/services/DBConfig';
@@ -27,7 +27,7 @@ export class STATUS {
 }
 
 export type GearList = {qty: number, gear: Gear}[];
-export type GearListContainer = {lxFixtures: GearList, laserFixtures: GearList, infrastructure: GearList, sfx: GearList, showControl:GearList, cable: GearList};
+export type GearListContainer = Record<GearCategory, GearList>;
 
 export default class Event {
 	name: string;
@@ -171,10 +171,4 @@ export default class Event {
 	}
 
 	getManager = () => useMasterTechs().find(t => t.key === this.manager);
-
-	// getGear = () => {
-	// 	let retVal: GearListContainer = {lxFixtures: [], laserFixtures: [], cable: [], infrastructure: [], sfx: [], showControl: []};
-	// 	this.gear.forEach(gLItem => retVal[/*CATEGORY PART OF gLItem.gear.key*/ as keyof GearListContainer].push({...gLItem, gear: useMasterGear().find(g => /*KEY PART OF g.key*/ == gLItem.gear.key) as Gear}));
-	// 	return retVal;
-	// }
 }

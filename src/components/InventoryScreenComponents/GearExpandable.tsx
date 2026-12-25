@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { View, FlatList, Text, TouchableOpacity, Animated, useAnimatedValue, StyleSheet } from 'react-native';
+import React, { useCallback } from 'react';
+import { View, FlatList, Text, TouchableOpacity, StyleSheet } from 'react-native';
 
 import Gear from '@/src/models/Gear';
 
@@ -9,30 +9,19 @@ import globalStyles, { COLORS } from '@/src/globals';
 
 
 const GearExpandable = React.memo(({data, name, currentExpanded, onExpand}: {data: Gear[], name: string, currentExpanded?: string, onExpand?: (name: string) => void}) => {
-  const [expanded, setExpanded] = useState(false);
-
-  const listScaleAnim = useAnimatedValue(0);
-  if (expanded && currentExpanded && currentExpanded !== name) {setExpanded(false); listScaleAnim.setValue(0);} //force collapse if another GearExpandable is expanded
+  const expanded = currentExpanded === name;
   
   let containsDamaged = data.some(gear => gear.serviceTickets.length);
   const renderGear = useCallback(({item}: {item: Gear}) => <GearCard gearItem={item}/>, []);
 
   return (
-    <View>
-      <TouchableOpacity style={{...styles.headerView, borderColor: data.length? (containsDamaged ? COLORS.RED : COLORS.GOLD) : COLORS.LIGHT_GRAY}} onPress={() => {
-        if (expanded) {
-          Animated.timing(listScaleAnim, {toValue: 0, duration: 400, useNativeDriver: true}).start(() => setExpanded(false));
-        } else {
-          setExpanded(true);
-          if (onExpand) onExpand(name);
-          Animated.timing(listScaleAnim, {toValue: 1, duration: 400, useNativeDriver: true}).start();
-        }
-      }}>
+    <View style={styles.expandable}>
+      <TouchableOpacity style={{...styles.headerView, borderColor: data.length? (containsDamaged ? COLORS.RED : COLORS.GOLD) : COLORS.LIGHT_GRAY}} onPress={() => onExpand?.(name)}>
         <Text style={styles.headerText}>{name}</Text>
       </TouchableOpacity>
 
       {expanded &&
-        <Animated.View style={{...styles.listContainer, transform: [{scaleY: listScaleAnim}]}}>
+        <View style={styles.listContainer}>
           {data.length ? 
             <FlatList
             data={data}
@@ -48,7 +37,7 @@ const GearExpandable = React.memo(({data, name, currentExpanded, onExpand}: {dat
               <Text style={globalStyles.textInput}>NO MATCHES</Text>
             </View>
           }
-        </Animated.View>
+        </View>
       }
     </View>
   )
@@ -56,6 +45,10 @@ const GearExpandable = React.memo(({data, name, currentExpanded, onExpand}: {dat
 
 
 const styles = StyleSheet.create({
+  expandable: {
+    overflow: 'hidden'
+  },
+
   headerView: {
     ...globalStyles.border,
     margin: 4,
@@ -69,9 +62,7 @@ const styles = StyleSheet.create({
   },
 
   listContainer: {
-    paddingBottom: 30, 
-    maxHeight: 270, 
-    transformOrigin: 'top', 
+    maxHeight: 270
   },
 
   emptyView: {

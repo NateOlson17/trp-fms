@@ -5,13 +5,27 @@ import ServiceTicket from '@/src/models/ServiceTicket';
 import requestDBUpdate from '@/src/services/DBUpdateHandler';
 import rtdb from '@/src/services/DBConfig';
 
-export type GearContainer = {
-	infrastructure: Gear[];
-	laserFixtures: Gear[];
-	lxFixtures: Gear[];
-	sfx: Gear[];
-	showControl: Gear[];
-	cable: Gear[];
+export const GEAR_CATEGORIES = [
+	'lxGear',
+	'laserGear',
+	'videoGear',
+	'audioGear',
+	'sfxGear',
+	'infrastructure',
+	'showControl',
+	'cable'
+] as const;
+
+export type GearCategory = typeof GEAR_CATEGORIES[number];
+export type GearContainer = Record<GearCategory, Gear[]>;
+
+export const createEmptyGearContainer = (): GearContainer =>
+	Object.fromEntries(GEAR_CATEGORIES.map(category => [category, [] as Gear[]])) as GearContainer;
+
+export const formatGearCategoryLabel = (category: GearCategory) => {
+	if (category === 'lxGear') return 'LX FIXTURES';
+	if (category === 'laserGear') return 'LASER FIXTURES';
+	return category.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase();
 }
 
 export type PurchaseDate = {
@@ -72,8 +86,8 @@ export default class Gear {
 		set(ref(rtdb, `GearContainer/${this.key}/serviceTickets`), [...this.serviceTickets, ticket]);
 	}
 
-	addToContainer = (container: keyof GearContainer) => {
-		push(ref(rtdb, `GearContainer/${container}`), Object.fromEntries(Object.entries(this).filter(entry => typeof entry[1] != 'function' && entry[0] != 'key')));
+	addToCategory = async (category: GearCategory) => {
+		await push(ref(rtdb, `GearContainer/${category}`), Object.fromEntries(Object.entries(this).filter(entry => typeof entry[1] != 'function' && entry[0] != 'key')));
 		requestDBUpdate();
 	}
 

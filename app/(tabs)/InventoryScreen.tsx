@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TouchableOpacity, View, StyleSheet, useAnimatedValue, Animated, TextInput } from 'react-native';
+import { TouchableOpacity, View, StyleSheet, useAnimatedValue, Animated, TextInput, LayoutAnimation, Platform, UIManager } from 'react-native';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import Gear from '@/src/models/Gear';
+import Gear, { GEAR_CATEGORIES, formatGearCategoryLabel } from '@/src/models/Gear';
 import ServiceTicket from '@/src/models/ServiceTicket';
 
 import GearExpandable from '@/src/components/InventoryScreenComponents/GearExpandable';
@@ -13,6 +13,9 @@ import FilterGearModal, { getDefaultGearFilters, GearFilters } from '@/src/compo
 
 import globalStyles, { checkObjEqual, COLORS, dateToLocalTrunc, useMasterGear } from '@/src/globals';
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const filterGear = (arr: Gear[], filters: GearFilters, defaultFilters: GearFilters, searchText: string) => {
   const applied = (prop: keyof GearFilters) => (filters[prop] !== defaultFilters[prop]) //determine if prop has been changed from default
@@ -83,23 +86,24 @@ const InventoryScreen = () => {
   const [searchShifted, setSearchShifted] = useState(false); //search bar shifts up when keyboard visible
   const searchShift = useAnimatedValue(0);
 
-  const onExpand = useCallback((name: string) => setCurrentExpanded(name), []);
-  const infrastructure = useMemo(() => filterGear(gear.infrastructure, filters, defaultFilters, searchText), [gear.infrastructure, filters, defaultFilters, searchText]);
-  const laserFixtures = useMemo(() => filterGear(gear.laserFixtures, filters, defaultFilters, searchText), [gear.laserFixtures, filters, defaultFilters, searchText]);
-  const lxFixtures = useMemo(() => filterGear(gear.lxFixtures, filters, defaultFilters, searchText), [gear.lxFixtures, filters, defaultFilters, searchText]);
-  const sfx = useMemo(() => filterGear(gear.sfx, filters, defaultFilters, searchText), [gear.sfx, filters, defaultFilters, searchText]);
-  const showControl = useMemo(() => filterGear(gear.showControl, filters, defaultFilters, searchText), [gear.showControl, filters, defaultFilters, searchText]);
-  const cable = useMemo(() => filterGear(gear.cable, filters, defaultFilters, searchText), [gear.cable, filters, defaultFilters, searchText]);
+  const onExpand = useCallback((name: string) => {
+    LayoutAnimation.configureNext({
+      duration: 400,
+      update: {type: LayoutAnimation.Types.easeInEaseOut}
+    });
+    setCurrentExpanded(current => current === name ? '' : name);
+  }, []);
+  const gearSections = useMemo(() => GEAR_CATEGORIES.map(category => ({
+    category,
+    data: filterGear(gear[category], filters, defaultFilters, searchText)
+  })), [gear, filters, defaultFilters, searchText]);
 
   return(
     <View style={globalStyles.screenWrapper}>
       <View style={styles.gearExpandableContainer}>
-        <GearExpandable name='INFRASTRUCTURE' currentExpanded={currentExpanded} onExpand={onExpand} data={infrastructure}/>
-        <GearExpandable name='LASER FIXTURES' currentExpanded={currentExpanded} onExpand={onExpand} data={laserFixtures}/>
-        <GearExpandable name='LX FIXTURES' currentExpanded={currentExpanded} onExpand={onExpand} data={lxFixtures}/>
-        <GearExpandable name='SFX' currentExpanded={currentExpanded} onExpand={onExpand} data={sfx}/>
-        <GearExpandable name='SHOW CONTROL' currentExpanded={currentExpanded} onExpand={onExpand} data={showControl}/>
-        <GearExpandable name='CABLE' currentExpanded={currentExpanded} onExpand={onExpand} data={cable}/>
+        {gearSections.map(({category, data}) =>
+          <GearExpandable key={category} name={formatGearCategoryLabel(category)} currentExpanded={currentExpanded} onExpand={onExpand} data={data}/>
+        )}
       </View>
 
       <View style={styles.bottomBar}>
@@ -221,10 +225,10 @@ const styles = StyleSheet.create({
   },
 
   gearExpandableContainer: {
-    flex: 2.5, 
-    maxHeight: 340, 
-    paddingBottom: 100, 
-    alignContent: 'flex-start'
+    flex: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+    marginBottom: 5
   }
 });
 

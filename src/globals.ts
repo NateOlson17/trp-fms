@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { StyleSheet } from 'react-native';
 
-import Gear, { GearContainer } from '@/src/models/Gear';
+import { createEmptyGearContainer, GearContainer, GEAR_CATEGORIES, formatGearCategoryLabel } from '@/src/models/Gear';
 import Technician from '@/src/models/Technician';
 import Event from '@/src/models/Event';
 
 class MasterDB {
   private listeners = new Set<() => void>();
-  gear: GearContainer = {lxFixtures: [], laserFixtures: [], cable: [], infrastructure: [], sfx: [], showControl: []};
+  gear: GearContainer = createEmptyGearContainer();
   techs: Technician[] = [];
   events: Event[] = [];
 
@@ -46,13 +46,7 @@ export enum COLORS {
 
 export const STD_OPTIONS = {
   locations: ['CO', 'CA'].map(item => ({key: item, val: item})),
-  containers: [
-    {key: 'INFRASTRUCTURE', val: 'infrastructure'},
-    {key: 'LASER FIXTURES', val: 'laserFixtures'},
-    {key: 'LX FIXTURES', val: 'lxFixtures'},
-    {key: 'SFX', val: 'sfx'},
-    {key: 'SHOW CONTROL', val: 'showControl'}
-  ]
+  containers: GEAR_CATEGORIES.map(category => ({key: formatGearCategoryLabel(category), val: category}))
 }
 
 export type KeyVal<T = any> = {key: string, val: T}

@@ -509,10 +509,10 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 						{expanded &&
 							<View style={{margin: 10}}>
 								<GearListComp name={'SHOW CONTROL EQUIPMENT'} gear={props.gear.showControl} gearList={getEventGearList('showControl')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('showControl', newList)}/>
-								<GearListComp name={'LX EQUIPMENT'} gear={props.gear.lxFixtures} gearList={getEventGearList('lxFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('lxFixtures', newList)}/>
-								<GearListComp name={'LASER EQUIPMENT'} gear={props.gear.laserFixtures} gearList={getEventGearList('laserFixtures')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('laserFixtures', newList)}/>
+								<GearListComp name={'LX FIXTURES'} gear={props.gear.lxGear} gearList={getEventGearList('lxGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('lxGear', newList)}/>
+								<GearListComp name={'LASER FIXTURES'} gear={props.gear.laserGear} gearList={getEventGearList('laserGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('laserGear', newList)}/>
 								<GearListComp name={'INFRASTRUCTURE'} gear={props.gear.infrastructure} gearList={getEventGearList('infrastructure')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('infrastructure', newList)}/>
-								<GearListComp name={'SFX EQUIPMENT'} gear={props.gear.sfx} gearList={getEventGearList('sfx')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('sfx', newList)}/>
+								<GearListComp name={'SFX EQUIPMENT'} gear={props.gear.sfxGear} gearList={getEventGearList('sfxGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('sfxGear', newList)}/>
 								<GearListComp name={'CABLE'} gear={props.gear.cable} gearList={getEventGearList('cable')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('cable', newList)}/>
 							</View>
 						}

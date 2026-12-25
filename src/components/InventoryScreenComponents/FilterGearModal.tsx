@@ -10,7 +10,7 @@ import Checkbox from '@/src/components/Checkbox';
 
 import { COLORS, STD_OPTIONS, KeyVal, checkObjEqual, dateToLocalTrunc } from '@/src/globals';
 
-import { GearContainer } from '@/src/models/Gear';
+import { GearContainer, GEAR_CATEGORIES } from '@/src/models/Gear';
 
 export type GearFilters = {
   avgPurchaseCost: {low: number, high: number};
@@ -30,7 +30,7 @@ export const getDefaultGearFilters = (gear: GearContainer): GearFilters => {
   let maxQtyOwned = 1;
   let minDate: number | undefined;
   let maxDate: number | undefined;
-  Object.keys(gear).forEach(key => {gear[key as keyof GearContainer].forEach(gearItem => {
+  GEAR_CATEGORIES.forEach(category => {gear[category].forEach(gearItem => {
     if (gearItem.avgPurchaseCost < minPurchaseCost) minPurchaseCost = Math.floor(gearItem.avgPurchaseCost);
     if (gearItem.avgPurchaseCost > maxPurchaseCost) maxPurchaseCost = Math.ceil(gearItem.avgPurchaseCost);
     if (gearItem.rentalCost > maxRentalCost) maxRentalCost = gearItem.rentalCost;
