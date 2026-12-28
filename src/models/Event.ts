@@ -1,6 +1,6 @@
 import { push, ref, remove, set } from 'firebase/database';
 
-import Gear, { GearCategory } from '@/src/models/Gear';
+import Gear, { GearCategory, GearContainer, GEAR_CATEGORIES } from '@/src/models/Gear';
 
 import { COLORS, useMasterTechs } from '@/src/globals';
 
@@ -28,6 +28,9 @@ export class STATUS {
 
 export type GearList = {qty: number, gear: Gear}[];
 export type GearListContainer = Record<GearCategory, GearList>;
+export const EVENT_GEAR_CATEGORY_KEYS = ['LX', 'LSR', 'VDO', 'AX', 'MISC'] as const;
+export type EventGearCategory = typeof EVENT_GEAR_CATEGORY_KEYS[number];
+export type EventGearItem = {qty: number, key: string, category?: EventGearCategory};
 
 export default class Event {
 	name: string;
@@ -43,7 +46,7 @@ export default class Event {
 	quotePrice: number;
 	invoicePrice: number;
 
-	gear: {qty: number, key: string}[];
+	gear: EventGearItem[];
 	techs: {tech: string, rate: number, paid: boolean}[];
 
 	dateQuoted: number;
@@ -83,7 +86,7 @@ export default class Event {
 		quotePrice?: number,
 		invoicePrice?: number,
 
-		gear?: {qty: number, key: string}[],
+		gear?: EventGearItem[],
 		techs?: {tech: string, rate: number, paid: boolean}[],
 
 		dateQuoted?: number,
@@ -153,9 +156,35 @@ export default class Event {
 		requestDBUpdate();
 	}
 
-	setGear = (newGear: {qty: number, key: string}[]) => {
+	getGear = (category: EventGearCategory, gearContainer: GearContainer): GearList =>
+		this.gear.reduce<GearList>((gearList, eventGear) => {
+			if (eventGear.category !== category) return gearList;
+			const gear = GEAR_CATEGORIES
+				.flatMap(gearCategory => gearContainer[gearCategory])
+				.find(item => item.key === eventGear.key);
+			if (gear) gearList.push({qty: eventGear.qty, gear});
+			return gearList;
+		}, []);
+
+	setGear = async (category: EventGearCategory, gearList: GearList) => {
+		const newGear: EventGearItem[] = [
+			...this.gear.filter(item => item.category !== category),
+			...gearList.map(item => ({qty: item.qty, key: item.gear.key, category}))
+		];
+		await set(ref(rtdb, `EventContainer/${this.key}/gear`), newGear);
 		this.gear = newGear;
-		set(ref(rtdb, `EventContainer/${this.key}/gear`), newGear);
+		requestDBUpdate();
+	}
+
+	deleteGear = async (category: EventGearCategory, gearItem: GearList[number]) => {
+		const itemIndex = this.gear.findIndex(item =>
+			item.category === category && item.key === gearItem.gear.key && item.qty === gearItem.qty
+		);
+		if (itemIndex < 0) throw new Error('This gear item is no longer on the event.');
+
+		const newGear = this.gear.filter((_, index) => index !== itemIndex);
+		await set(ref(rtdb, `EventContainer/${this.key}/gear`), newGear);
+		this.gear = newGear;
 		requestDBUpdate();
 	}
 

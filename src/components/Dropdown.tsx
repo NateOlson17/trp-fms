@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { View, StyleSheet, Text, TouchableOpacity, FlatList, ViewStyle, TextInput } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { View, StyleSheet, Text, TouchableOpacity, FlatList, ScrollView, ViewStyle, TextInput, useWindowDimensions } from 'react-native';
 
 import { COLORS, KeyVal } from '@/src/globals';
 
@@ -14,6 +14,7 @@ type DropdownProps = {
   style?: ViewStyle;
   searchEnabled: boolean;
   addEnabled?: boolean;
+  virtualized?: boolean;
   expandLogic: false;
 }
 
@@ -25,6 +26,7 @@ type DropdownPropsWithExpand = {
   style?: ViewStyle;
   searchEnabled: boolean;
   addEnabled?: boolean;
+  virtualized?: boolean;
   expandLogic: true;
   name: string;
   onExpand: (name: string) => void;
@@ -32,14 +34,29 @@ type DropdownPropsWithExpand = {
 }
 
 const Dropdown = (props: DropdownProps | DropdownPropsWithExpand) => {
-  const {data, onSelect, placeholderText, isDisabled, style, searchEnabled, addEnabled, expandLogic} = props;
+  const {data, onSelect, placeholderText, isDisabled, style, searchEnabled, addEnabled, virtualized = true, expandLogic} = props;
   const {name, onExpand, currentExpanded} = expandLogic ? props as DropdownPropsWithExpand : {};
+  const {height: screenHeight} = useWindowDimensions();
+  const dropdownRef = useRef<ComponentRef<typeof View>>(null);
   
   const [currentSelection, setCurrentSelection] = useState({key: placeholderText || '', val: null});
   const [expanded, setExpanded] = useState(false);
   const [typedText, setTypedText] = useState('');
+  const [openUpward, setOpenUpward] = useState(false);
 
   if (expandLogic && expanded && currentExpanded !== name) setExpanded(false);
+
+  const openDropdown = () => {
+    if (onExpand && name) onExpand(name);
+    if (!dropdownRef.current) {
+      setExpanded(true);
+      return;
+    }
+    dropdownRef.current.measureInWindow((_x, y, _width, height) => {
+      setOpenUpward(y + height / 2 > screenHeight / 2);
+      setExpanded(true);
+    });
+  };
 
   const filteredDropdown = useMemo(() => {
     if (!typedText || (addEnabled && typedText === `Add "${currentSelection.val}"`)) return data;
@@ -64,8 +81,12 @@ const Dropdown = (props: DropdownProps | DropdownPropsWithExpand) => {
   ), [onSelect, searchEnabled, typedText]);
 
   return (
-    <View style={style}>
-      <TouchableOpacity onPress={() => {if (!isDisabled) {setExpanded(!expanded); if (onExpand && name) onExpand(name);}}}>
+    <View ref={dropdownRef} style={style}>
+      <TouchableOpacity onPress={() => {
+        if (isDisabled) return;
+        if (expanded) setExpanded(false);
+        else openDropdown();
+      }}>
         <View style={{...styles.textBox, borderColor: isDisabled ? COLORS.LIGHT_GRAY : COLORS.GOLD}}>
           {searchEnabled ? 
             <TextInput
@@ -73,7 +94,7 @@ const Dropdown = (props: DropdownProps | DropdownPropsWithExpand) => {
               editable={!isDisabled}
               style={styles.selectedText}
               onChangeText={text => setTypedText(text)}
-              onFocus={() => {setExpanded(true); if (onExpand && name) onExpand(name);}}
+              onFocus={openDropdown}
               placeholder={placeholderText}
               placeholderTextColor={COLORS.LIGHT_GRAY}
               returnKeyType={'done'}
@@ -95,21 +116,32 @@ const Dropdown = (props: DropdownProps | DropdownPropsWithExpand) => {
       </TouchableOpacity>  
 
       {expanded && 
-        <View style={styles.listContainer}>
+        <View style={[styles.listContainer, openUpward ? styles.listContainerAbove : styles.listContainerBelow]}>
           {typedText && !filteredDropdown.length &&
             <View style={styles.listItem}>
               <Text style={{color: COLORS.WHITE, alignSelf: 'center'}}>NO MATCHES</Text>
             </View>
           }
-          <FlatList
-            data={filteredDropdown}
-            renderItem={renderDropdownItem}
-            ItemSeparatorComponent={() => <View style={styles.listSeparator}/>}
-            keyExtractor={listItem => listItem.key}
-            initialNumToRender={8}
-            maxToRenderPerBatch={8}
-            windowSize={5}
-          />
+          {virtualized ?
+            <FlatList
+              data={filteredDropdown}
+              renderItem={renderDropdownItem}
+              ItemSeparatorComponent={() => <View style={styles.listSeparator}/>}
+              keyExtractor={listItem => listItem.key}
+              initialNumToRender={8}
+              maxToRenderPerBatch={8}
+              windowSize={5}
+            />
+          :
+            <ScrollView nestedScrollEnabled>
+              {filteredDropdown.map((item, index) =>
+                <View key={item.key}>
+                  {index > 0 && <View style={styles.listSeparator}/>}
+                  {renderDropdownItem({item})}
+                </View>
+              )}
+            </ScrollView>
+          }
         </View>
       } 
     </View>  
@@ -146,8 +178,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     position: 'absolute',
     zIndex: 1,
-    marginTop: 40,
     maxHeight: 200
+  },
+
+  listContainerBelow: {
+    top: 40
+  },
+
+  listContainerAbove: {
+    bottom: 40
   },
 
   listItem: {

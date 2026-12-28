@@ -5,12 +5,13 @@ import * as Linking from 'expo-linking';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import type Technician from '@/src/models/Technician';
-import Gear, { GearContainer } from '@/src/models/Gear';
-import Event, { STATUS, GearList } from '@/src/models/Event';
+import Gear, { GearCategory, GearContainer } from '@/src/models/Gear';
+import Event, { EVENT_GEAR_CATEGORY_KEYS, EventGearCategory, STATUS, GearList } from '@/src/models/Event';
 
 import Dropdown from '@/src/components/Dropdown';
+import Radio from '@/src/components/Radio';
 
-import globalStyles, { checkObjEqual, COLORS, dateToLocalTrunc, KeyVal } from '@/src/globals';
+import globalStyles, { COLORS, dateToLocalTrunc, KeyVal, STD_OPTIONS } from '@/src/globals';
 
 
 const DetailItem = (props: {label: string, text: string}) => (
@@ -91,47 +92,112 @@ const checkQtyValid = (gearItem: Gear, qty: number, eventLocation: string) => {
 	return Boolean(qty && location && qty <= location.qty);
 }
 
-const GearListItem = React.memo(({item, index, availableGear, eventLocation, gearList, setGearList, currentExpanded, setCurrentExpanded}: {
-	item: GearList[number], index: number, availableGear: KeyVal[], eventLocation: string, gearList: GearList,
-	setGearList: (newList: GearList) => void, currentExpanded: string, setCurrentExpanded: (name: string) => void
+const GearListItem = React.memo(({item, index, eventLocation, gearList, setGearList, deleteGear, canEditGear}: {
+	item: GearList[number], index: number, eventLocation: string, gearList: GearList,
+	setGearList: (newList: GearList) => Promise<void>, deleteGear: (item: GearList[number]) => Promise<void>,
+	canEditGear: boolean
 }) => {
 	const [currQty, setCurrQty] = useState(item.qty);
-	const [currGear, setCurrGear] = useState(item.gear);
-	const qtyValid = checkQtyValid(currGear, currQty, eventLocation);
-	const availableQty = currGear.locations.find(loc => loc.location === eventLocation)?.qty ?? 0;
+	const [editingQty, setEditingQty] = useState(false);
+	const qtyValid = checkQtyValid(item.gear, currQty, eventLocation);
+	const availableQty = item.gear.locations.find(loc => loc.location === eventLocation)?.qty ?? 0;
+
+	const saveQty = async () => {
+		if (!qtyValid) return;
+		if (currQty === item.qty) {
+			setEditingQty(false);
+			return;
+		}
+		const newList = [...gearList];
+		newList[index] = {...item, qty: currQty};
+		try {
+			await setGearList(newList);
+			setEditingQty(false);
+		} catch (error) {
+			Alert.alert('Unable to update event gear', error instanceof Error ? error.message : String(error));
+		}
+	};
+
+	const confirmDeleteItem = () => {
+		Alert.alert('Remove equipment?', `Remove "${item.gear.name}" from this event?`, [
+			{text: 'Cancel', style: 'cancel'},
+			{
+				text: 'Remove',
+				style: 'destructive',
+				onPress: async () => {
+					try {
+						await deleteGear(item);
+					} catch (error) {
+						Alert.alert('Unable to remove event gear', error instanceof Error ? error.message : String(error));
+					}
+				}
+			}
+		]);
+	};
 
 	return (
-		<View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-			<View>
-				<View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize, borderColor: qtyValid ? COLORS.GOLD : COLORS.RED}}>
-					<TextInput value={currQty.toString()} style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}} textAlign={'center'} onChangeText={text => setCurrQty(Number(text))} placeholder={'QTY'} placeholderTextColor={COLORS.LIGHT_GRAY} enterKeyHint={'done'} contextMenuHidden keyboardAppearance={'dark'} keyboardType={'number-pad'} maxLength={4} selectionColor={COLORS.GOLD}/>
+		<View>
+			<View style={styles.gearRow}>
+				{canEditGear ?
+					<>
+						<TouchableOpacity
+							accessibilityRole={'button'}
+							accessibilityLabel={`Remove ${item.gear.name}`}
+							onPress={confirmDeleteItem}
+							style={styles.rowActionButton}
+						>
+							<Ionicons name={'trash-outline'} color={COLORS.RED} size={20}/>
+						</TouchableOpacity>
+						<TouchableOpacity
+							accessibilityRole={'button'}
+							accessibilityLabel={editingQty ? 'Save quantity' : 'Edit quantity'}
+							disabled={editingQty && !qtyValid}
+							onPress={() => {
+								if (editingQty) void saveQty();
+								else {
+									setCurrQty(item.qty);
+									setEditingQty(true);
+								}
+							}}
+							style={styles.rowActionButton}
+						>
+							<Ionicons name={editingQty ? 'checkmark-outline' : 'create-outline'} color={editingQty && !qtyValid ? COLORS.LIGHT_GRAY : COLORS.GOLD} size={20}/>
+						</TouchableOpacity>
+					</>
+				:
+					<View style={styles.rowActionsHeader}/>
+				}
+				<View style={styles.quantityColumn}>
+					{editingQty && canEditGear ?
+						<View style={{...globalStyles.modalField, ...styles.quantityField, borderColor: qtyValid ? COLORS.GOLD : COLORS.RED}}>
+							<TextInput value={currQty.toString()} style={globalStyles.textInput} textAlign={'center'} onChangeText={text => setCurrQty(Number(text))} placeholder={'QTY'} placeholderTextColor={COLORS.LIGHT_GRAY} enterKeyHint={'done'} contextMenuHidden keyboardAppearance={'dark'} keyboardType={'number-pad'} maxLength={4} selectionColor={COLORS.GOLD}/>
+						</View>
+					:
+						<View style={styles.quantityValueContainer}>
+							<Text style={[globalStyles.textInput, styles.quantityValue]}>{item.qty}</Text>
+						</View>
+					}
+					{!qtyValid && <Text style={styles.quantityWarning}>{`${availableQty} AVAIL\nIN ${eventLocation}`}</Text>}
 				</View>
-				{!qtyValid && <Text style={{color: COLORS.RED}}>{`${availableQty} AVAIL IN ${eventLocation}`}</Text>}
+				<Text style={[globalStyles.textInput, styles.gearItemText, styles.gearRowText]}>{item.gear.name}</Text>
+				<Text style={[globalStyles.textInput, styles.priceColumn, styles.gearRowText]}>{`$${item.gear.rentalCost}`}</Text>
+				<Text style={[globalStyles.textInput, styles.totalColumn, styles.gearRowText]}>{`$${item.gear.rentalCost * (editingQty && canEditGear ? currQty : item.qty)}`}</Text>
 			</View>
-			<Dropdown data={availableGear} onSelect={selected => setCurrGear(selected.val as Gear)} placeholderText={'ITEM'} style={globalStyles.dropdown} searchEnabled expandLogic name={'GEAR' + index} onExpand={setCurrentExpanded} currentExpanded={currentExpanded}/>
-			{(!checkObjEqual(currGear, item.gear) || currQty !== item.qty) && qtyValid &&
-				<TouchableOpacity style={styles.textBubble} onPress={() => {
-					const newList = [...gearList];
-					newList[index] = {qty: currQty, gear: currGear};
-					setGearList(newList);
-				}}><Text style={globalStyles.textInput}>UPDATE</Text></TouchableOpacity>
-			}
-			<Text style={globalStyles.textInput}>{`$${currGear.rentalCost}`}</Text>
-			<Text style={globalStyles.textInput}>{`$${currGear.rentalCost * currQty}`}</Text>
 		</View>
 	)
 });
 
-const GearListComp = (props: {name: string, gear: Gear[], gearList: GearList, eventLocation: string, setGearList: (newList: GearList) => void}) => {
-	const [currentExpanded, setCurrentExpanded] = useState('');
-	const availableGear = useMemo(() => props.gear.filter(g => g.locations.some(loc => loc.location === props.eventLocation)).map(g => ({key: g.name, val: g})), [props.eventLocation, props.gear]);
+const GearListComp = (props: {
+	name: string, gearList: GearList, eventLocation: string,
+	setGearList: (newList: GearList) => Promise<void>, deleteGear: (item: GearList[number]) => Promise<void>,
+	canEditGear: boolean
+}) => {
 	const renderGearItem = useCallback(({item, index}: {item: GearList[number], index: number}) => (
-		<GearListItem item={item} index={index} availableGear={availableGear} eventLocation={props.eventLocation} gearList={props.gearList} setGearList={props.setGearList} currentExpanded={currentExpanded} setCurrentExpanded={setCurrentExpanded}/>
-	), [availableGear, currentExpanded, props.eventLocation, props.gearList, props.setGearList]);
+		<GearListItem item={item} index={index} eventLocation={props.eventLocation} gearList={props.gearList} setGearList={props.setGearList} deleteGear={props.deleteGear} canEditGear={props.canEditGear}/>
+	), [props.canEditGear, props.deleteGear, props.eventLocation, props.gearList, props.setGearList]);
 
 	return(
-		<View>
-			<Text style={globalStyles.textInput}>{props.name}</Text>
+		<View style={styles.gearCategory}>
 			<FlatList
 				data={props.gearList}
 				scrollEnabled={false}
@@ -141,67 +207,15 @@ const GearListComp = (props: {name: string, gear: Gear[], gearList: GearList, ev
 				windowSize={5}
 				renderItem={renderGearItem}
 				
-				ListHeaderComponent={() => 
-					<View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-						<Text style={globalStyles.textInput}>QTY</Text>
-						<Text style={globalStyles.textInput}>ITEM</Text>
-						<Text style={globalStyles.textInput}>EACH</Text>
-						<Text style={globalStyles.textInput}>TOTAL</Text>
+				ListHeaderComponent={() =>
+					<View style={[styles.gearRow, styles.gearHeader]}>
+						<Text style={[styles.rowActionsHeader, styles.gearCategoryHeader]}>{props.name}</Text>
+						<Text style={[globalStyles.textInput, styles.quantityHeader]}>QTY</Text>
+						<Text style={[globalStyles.textInput, styles.gearItemText]}>ITEM</Text>
+						<Text style={[globalStyles.textInput, styles.priceColumn]}>EACH</Text>
+						<Text style={[globalStyles.textInput, styles.totalColumn]}>TOTAL</Text>
 					</View>
 				}
-				
-				ListFooterComponent={() => {
-					const [currQty, setCurrQty] = useState(NaN);
-					const [currGear, setCurrGear] = useState<Gear | null>(null);
-
-					return(
-						<View style={{flexDirection: 'row'}}>
-							<View>
-								<View style={{...globalStyles.modalField, ...globalStyles.modalFieldSize, marginLeft: 0, borderColor: currGear && !checkQtyValid(currGear, currQty, props.eventLocation) ? COLORS.RED : COLORS.GOLD}}>
-									<TextInput
-										value={currQty ? currQty.toString() : ''}
-										style={{...globalStyles.textInput, ...globalStyles.modalFieldSize}}
-										textAlign={'center'}
-										onChangeText={text => setCurrQty(Number(text))}
-										placeholder={'QTY'}
-										placeholderTextColor={COLORS.LIGHT_GRAY}
-										enterKeyHint={'done'}
-										contextMenuHidden
-										keyboardAppearance={'dark'}
-										keyboardType={'number-pad'}
-										maxLength={4}
-										selectionColor={COLORS.GOLD}
-									/>
-								</View>
-
-								{currGear && 
-									(!checkQtyValid(currGear, currQty, props.eventLocation) ?
-										<Text style={{color: COLORS.RED}}>{`  ${currGear.locations.filter(loc => loc.location == props.eventLocation).length ? currGear.locations.filter(loc => loc.location == props.eventLocation)[0].qty : 0} AVAIL\n   IN ${props.eventLocation}`}</Text>
-									:
-										<TouchableOpacity onPress={() => props.setGearList([...props.gearList, {qty: currQty, gear: currGear}])} style={{...styles.textBubble, marginRight: 20}}>
-											<Text style={globalStyles.textInput}>ADD</Text>
-										</TouchableOpacity>
-									)
-								}
-							</View>
-
-							<Dropdown
-								data={availableGear} 
-								onSelect={(item: KeyVal) => setCurrGear(item.val)}
-								placeholderText={'ITEM'}
-								style={globalStyles.dropdown}
-								searchEnabled
-								expandLogic
-								name={'GEAR NEW'}
-								onExpand={name => setCurrentExpanded(name)}
-								currentExpanded={currentExpanded}
-							/>
-
-							{currGear && <Text style={globalStyles.textInput}>{`$${currGear.rentalCost}`}</Text>}
-							{currGear && currQty > 0 && <Text style={globalStyles.textInput}>{`$${currGear.rentalCost * currQty}`}</Text>}
-						</View>
-					)
-				}}
 			/>
 		</View>	
 	)
@@ -306,6 +320,13 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 	const [selectedEvent, setSelectedEvent] = useState(props.events[0]);
 	const [expanded, setExpanded] = useState(false);
 	const [statusUpdating, setStatusUpdating] = useState(false);
+	const [, setGearRevision] = useState(0);
+	const [inventoryCategory, setInventoryCategory] = useState<GearCategory | null>(null);
+	const [eventGearCategory, setEventGearCategory] = useState<EventGearCategory | null>(null);
+	const [newGearItem, setNewGearItem] = useState<Gear | null>(null);
+	const [newGearQty, setNewGearQty] = useState('');
+	const [addItemDropdownKey, setAddItemDropdownKey] = useState(0);
+	const [addCurrentExpanded, setAddCurrentExpanded] = useState('');
 	const currHeight = useRef(175)
 	const animHeight = React.useRef(new Animated.Value(175)).current;
 	const daySwipeOffset = useRef(new Animated.Value(0)).current;
@@ -330,19 +351,38 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 		Animated.timing(daySwipeOffset, {toValue: 0, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: true}).start();
 	}, [daySwipeOffset, props.currDate, screenWidth]);
 
-	const getEventGearList = (category: keyof GearContainer): GearList =>
-		selectedEvent.gear.reduce<GearList>((gearList, eventGear) => {
-			const gear = props.gear[category].find(item => item.key === eventGear.key);
-			if (gear) gearList.push({qty: eventGear.qty, gear});
-			return gearList;
-		}, []);
+	const setEventGearList = async (category: EventGearCategory, gearList: GearList) => {
+		await selectedEvent.setGear(category, gearList);
+		setGearRevision(revision => revision + 1);
+	};
 
-	const updateEventGearList = (category: keyof GearContainer, gearList: GearList) => {
-		const categoryGearKeys = new Set(props.gear[category].map(item => item.key));
-		selectedEvent.setGear([
-			...selectedEvent.gear.filter(item => !categoryGearKeys.has(item.key)),
-			...gearList.map(item => ({qty: item.qty, key: item.gear.key}))
-		]);
+	const deleteEventGear = async (category: EventGearCategory, item: GearList[number]) => {
+		await selectedEvent.deleteGear(category, item);
+		setGearRevision(revision => revision + 1);
+	};
+
+	const newGearOptions = useMemo(() => inventoryCategory
+		? props.gear[inventoryCategory]
+			.filter(item => item.locations.some(location => location.location === selectedEvent.shop))
+			.map(item => ({key: item.name, val: item}))
+		: [], [inventoryCategory, props.gear, selectedEvent.shop]);
+	const numericNewGearQty = Number(newGearQty);
+	const newGearQtyValid = Boolean(newGearItem && checkQtyValid(newGearItem, numericNewGearQty, selectedEvent.shop));
+	const canAddGear = Boolean(eventGearCategory && newGearQtyValid);
+
+	const addSelectedGear = async () => {
+		if (!newGearItem || !inventoryCategory || !eventGearCategory || !newGearQtyValid) return;
+		try {
+			await setEventGearList(eventGearCategory, [
+				...selectedEvent.getGear(eventGearCategory, props.gear),
+				{qty: numericNewGearQty, gear: newGearItem}
+			]);
+			setNewGearItem(null);
+			setNewGearQty('');
+			setAddItemDropdownKey(key => key + 1);
+		} catch (error) {
+			Alert.alert('Unable to add event gear', error instanceof Error ? error.message : String(error));
+		}
 	};
 
 	const updateSelectedEventStatus = async (action: string, status: STATUS) => {
@@ -436,6 +476,7 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 
 	const statusActions = getStatusActions(selectedEvent.status);
 	const hasBlockedStatusActions = statusActions.some(action => isStatusProgressionBlocked(selectedEvent, action.status));
+	const canEditEventGear = selectedEvent.status.step < STATUS.INVOICED.step;
 
 	return (
 			<Animated.View style={{...styles.swipeWrapper, transform: [{translateX: daySwipeOffset}]}}>
@@ -508,12 +549,93 @@ const EventDetail = (props: {onClose: () => void, canNavigateShowDay: (direction
 
 						{expanded &&
 							<View style={{margin: 10}}>
-								<GearListComp name={'SHOW CONTROL EQUIPMENT'} gear={props.gear.showControl} gearList={getEventGearList('showControl')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('showControl', newList)}/>
-								<GearListComp name={'LX FIXTURES'} gear={props.gear.lxGear} gearList={getEventGearList('lxGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('lxGear', newList)}/>
-								<GearListComp name={'LASER FIXTURES'} gear={props.gear.laserGear} gearList={getEventGearList('laserGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('laserGear', newList)}/>
-								<GearListComp name={'INFRASTRUCTURE'} gear={props.gear.infrastructure} gearList={getEventGearList('infrastructure')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('infrastructure', newList)}/>
-								<GearListComp name={'SFX EQUIPMENT'} gear={props.gear.sfxGear} gearList={getEventGearList('sfxGear')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('sfxGear', newList)}/>
-								<GearListComp name={'CABLE'} gear={props.gear.cable} gearList={getEventGearList('cable')} eventLocation={selectedEvent.shop} setGearList={newList => updateEventGearList('cable', newList)}/>
+								{EVENT_GEAR_CATEGORY_KEYS.map(category =>
+									<GearListComp
+										key={category}
+										name={category}
+										gearList={selectedEvent.getGear(category, props.gear)}
+										eventLocation={selectedEvent.shop}
+										setGearList={newList => setEventGearList(category, newList)}
+										deleteGear={item => deleteEventGear(category, item)}
+										canEditGear={canEditEventGear}
+									/>
+								)}
+								{canEditEventGear &&
+									<View style={styles.addGearContainer}>
+										<Text style={styles.gearCategoryTitle}>ADD EQUIPMENT</Text>
+										<Text style={styles.addGearLabel}>ADD TO CATEGORY</Text>
+										<Radio
+											data={EVENT_GEAR_CATEGORY_KEYS.map(category => ({key: category, val: category}))}
+											defaultOption={{key: '', val: null}}
+											onSelect={item => setEventGearCategory(item.val as EventGearCategory)}
+											style={styles.eventGearCategoryRadio}
+										/>
+										<Dropdown
+											data={STD_OPTIONS.containers}
+											onSelect={item => {
+												setInventoryCategory(item.val as GearCategory);
+												setNewGearItem(null);
+												setNewGearQty('');
+												setAddItemDropdownKey(key => key + 1);
+											}}
+											placeholderText={'CATEGORY'}
+											style={styles.addGearDropdown}
+											searchEnabled={false}
+											expandLogic
+											name={'ADD INVENTORY CATEGORY'}
+											onExpand={setAddCurrentExpanded}
+											currentExpanded={addCurrentExpanded}
+											virtualized={false}
+										/>
+										<View style={styles.addGearRow}>
+											<Dropdown
+												key={`${inventoryCategory || 'NO CATEGORY'}-${addItemDropdownKey}`}
+												isDisabled={!inventoryCategory}
+												data={newGearOptions}
+												onSelect={item => setNewGearItem(item.val as Gear)}
+												placeholderText={'ITEM'}
+												style={styles.newGearItemDropdown}
+												searchEnabled
+												expandLogic
+												name={'ADD EVENT GEAR ITEM'}
+												onExpand={setAddCurrentExpanded}
+												currentExpanded={addCurrentExpanded}
+												virtualized={false}
+											/>
+											<View style={styles.newGearQuantityColumn}>
+												<View style={[globalStyles.modalField, styles.newGearQuantity, {borderColor: newGearItem && newGearQty.length > 0 && !newGearQtyValid ? COLORS.RED : COLORS.GOLD}]}>
+													<TextInput
+														value={newGearQty}
+														style={[globalStyles.textInput, styles.newGearQuantityInput]}
+														textAlign={'center'}
+														onChangeText={setNewGearQty}
+														placeholder={'QTY'}
+														placeholderTextColor={COLORS.LIGHT_GRAY}
+														enterKeyHint={'done'}
+														contextMenuHidden
+														keyboardAppearance={'dark'}
+														keyboardType={'number-pad'}
+														maxLength={4}
+														selectionColor={COLORS.GOLD}
+													/>
+												</View>
+												{newGearItem && newGearQty.length > 0 && !newGearQtyValid &&
+													<Text style={[styles.quantityWarning, styles.newGearQuantityWarning]}>
+														{`${newGearItem.locations.find(location => location.location === selectedEvent.shop)?.qty ?? 0} AVAIL\nIN ${selectedEvent.shop}`}
+													</Text>
+												}
+											</View>
+											<TouchableOpacity
+												accessibilityRole={'button'}
+												disabled={!canAddGear}
+												onPress={addSelectedGear}
+												style={[styles.addGearButton, !canAddGear && styles.disabledAddGearButton]}
+											>
+												<Text style={globalStyles.textInput}>ADD</Text>
+											</TouchableOpacity>
+										</View>
+									</View>
+								}
 							</View>
 						}
 					</ScrollView>
@@ -630,7 +752,187 @@ const styles = StyleSheet.create({
 		paddingRight: 4,
 		margin: 'auto',
 		marginBottom: 5
-  }
+  },
+
+	gearCategory: {
+		marginBottom: 16
+	},
+
+	gearCategoryTitle: {
+		color: COLORS.WHITE,
+		fontSize: 16,
+		fontWeight: 'bold',
+		borderBottomColor: COLORS.GOLD,
+		borderBottomWidth: 1,
+		paddingBottom: 5,
+		marginBottom: 6
+	},
+
+	gearRow: {
+		flexDirection: 'row',
+		alignItems: 'flex-start',
+		minHeight: 44
+	},
+
+	gearHeader: {
+		borderBottomColor: COLORS.WEAK_BROWN,
+		borderBottomWidth: 1,
+		marginBottom: 3
+	},
+
+	quantityColumn: {
+		width: 60,
+		alignItems: 'center'
+	},
+
+	quantityHeader: {
+		width: 60,
+		textAlign: 'center'
+	},
+
+	rowActionsHeader: {
+		width: 56
+	},
+
+	gearCategoryHeader: {
+		color: COLORS.GOLD,
+		fontSize: 16,
+		fontWeight: 'bold',
+		alignSelf: 'center',
+		textAlign: 'center',
+		borderRightWidth: 1,
+		borderRightColor: COLORS.GOLD,
+		paddingRight: 3
+	},
+
+	rowActionButton: {
+		width: 28,
+		height: 38,
+		alignItems: 'center',
+		justifyContent: 'center'
+	},
+
+	quantityValue: {
+		width: 60,
+		textAlign: 'center'
+	},
+
+	quantityValueContainer: {
+		width: 60,
+		height: 38,
+		justifyContent: 'center'
+	},
+
+	quantityField: {
+		width: 60,
+		height: 38,
+		margin: 0,
+		padding: 4
+	},
+
+	gearItemText: {
+		flex: 1,
+		marginHorizontal: 3,
+		marginVertical: 2,
+		minWidth: 80
+	},
+
+	gearRowText: {
+		alignSelf: 'flex-start',
+		marginVertical: 0,
+		marginTop: 9
+	},
+
+	priceColumn: {
+		width: 54,
+		textAlign: 'right'
+	},
+
+	totalColumn: {
+		width: 60,
+		textAlign: 'right'
+	},
+
+	quantityWarning: {
+		color: COLORS.RED,
+		fontSize: 10,
+		lineHeight: 12,
+		textAlign: 'center',
+		marginTop: 2
+	},
+
+	addGearContainer: {
+		borderTopColor: COLORS.GOLD,
+		borderTopWidth: 1,
+		marginTop: 6,
+		paddingTop: 10
+	},
+
+	addGearLabel: {
+		color: COLORS.LIGHT_GRAY,
+		fontSize: 12,
+		fontWeight: 'bold',
+		marginTop: 8,
+		marginBottom: 2
+	},
+
+	addGearDropdown: {
+		width: '100%',
+		margin: 0,
+		marginTop: 4
+	},
+
+	eventGearCategoryRadio: {
+		alignSelf: 'flex-start',
+		marginVertical: 4
+	},
+
+	addGearRow: {
+		flexDirection: 'row',
+		alignItems: 'flex-start',
+		marginTop: 8
+	},
+
+	newGearItemDropdown: {
+		flex: 1,
+		margin: 0,
+		marginRight: 6
+	},
+
+	newGearQuantity: {
+		width: 72,
+		height: 40,
+		margin: 0,
+		marginRight: 6,
+		padding: 4
+	},
+
+	newGearQuantityInput: {
+		width: '100%'
+	},
+
+	newGearQuantityColumn: {
+		alignItems: 'center',
+		marginRight: 6
+	},
+
+	newGearQuantityWarning: {
+		width: 68
+	},
+
+	addGearButton: {
+		minWidth: 54,
+		alignItems: 'center',
+		justifyContent: 'center',
+		height: 40,
+		paddingHorizontal: 8,
+		backgroundColor: COLORS.GOLD,
+		borderRadius: 5
+	},
+
+	disabledAddGearButton: {
+		backgroundColor: COLORS.LIGHT_GRAY
+	}
 });
 
 export default EventDetail;

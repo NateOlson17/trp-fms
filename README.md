@@ -12,7 +12,6 @@
 ## EVENT SCREEN
 
 -notifs window, events coming up that arent confirmed, TODOs w.r.t inbounding, payments due soon, other action items, etc.
--Write Event.getGear function. Keep in mind that Gear.key is 'lxFixtures/asdoqwm4392m' for example. DONT FORGET THAT I WIPED DB!!! MAKE SURE THAT TECHNICIAN IS STILL SAVED AS STRING KEY WHEN CREATING EVENT. MODIFY SETGEAR FUNCTION ON EVENT TO MAP BACK TO STRINGS BEFORE SAVING AS WELL! CHANGE STATE VARS TO BE NAMED managerKey or gearKeyList ETC FOR READABILITY.
 -Search/filter buttons, re render calendar after adding/filtering/searching (immutable markedDates list?)
 -Edit button
 -Custom styling on events to show number of events on a day, overlapping events, etc. Make selected day and current day more obvious
@@ -23,11 +22,12 @@
 ## EVENT DETAIL
 
 -Make status buttons functional
-!-dropdown clipping issues and exclusivity issues
-!-Option to delete gear
-!-Adjust appearance/format of gear list
+-disallow duplicate entries within one category.
+-make eventdetail expansion smoother swiping and expand downwards to cover + as well.
+-push up window when using keyboard.
+-Option to delete/edit line items
 -When adding gear, account for loss in quantity due to gear already being out on that day
--Set up days system for GearList
+-Set up days system for GearList (default to number of days of the event)
 -Ability to add custom item to quote
 -Discount field and overall price
 -Ability to set a "needs attention" flag. Set automatically if missing items on inbound or outbound
